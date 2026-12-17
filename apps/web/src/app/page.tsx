@@ -6,8 +6,9 @@ import { ApiError } from '@/lib/api-client';
 import { latestProducts } from '@/lib/latest-products';
 
 export const metadata: Metadata = {
-  title: 'Latest products',
-  description: 'Discover the newest additions to the Parshlo pharmaceutical portfolio.',
+  title: 'Product Spotlight',
+  description:
+    'Explore the newest Parshlo pharmaceutical formulations in an interactive 3D product spotlight.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +19,8 @@ export default async function HomePage(): Promise<JSX.Element> {
   try {
     products = await listPublicProducts({ cache: 'no-store' });
   } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
+    if (!(error instanceof ApiError) && !(error instanceof TypeError)) throw error;
   }
 
-  return <HomeShowcase spotlight={latestProducts(products)} productCount={products.length} />;
+  return <HomeShowcase spotlight={latestProducts(products, 9)} productCount={products.length} />;
 }
