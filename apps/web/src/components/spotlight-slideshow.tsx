@@ -20,10 +20,22 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type PointerEvent,
+  type TouchEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { ProductImage } from '@/components/product-image';
-import { getSlideTransform, shortestCircularOffset, wrapIndex } from '@/lib/spotlight-carousel';
+import {
+  getSlideTransform,
+  getVisibleIndicatorIndices,
+  shortestCircularOffset,
+  wrapIndex,
+} from '@/lib/spotlight-carousel';
 import { cn } from '@/lib/utils';
 
 interface SpotlightSlideshowProps {
@@ -31,8 +43,8 @@ interface SpotlightSlideshowProps {
   productCount: number;
 }
 
-const AUTOPLAY_INTERVAL_MS = 6000;
-const SWIPE_THRESHOLD_PX = 45;
+const AUTOPLAY_INTERVAL_MS = 5000;
+const SWIPE_THRESHOLD_PX = 36;
 const EASING = [0.2, 0, 0, 1] as const;
 
 export function SpotlightSlideshow({
@@ -51,6 +63,7 @@ export function SpotlightSlideshow({
 
   const carouselRef = useRef<HTMLElement | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const suppressNextClickRef = useRef(false);
 
   // Interactive 3D tilt & specular light sheen for the active spotlight product
@@ -119,12 +132,12 @@ export function SpotlightSlideshow({
 
   useEffect(() => {
     if (!isAutoPlaying) return undefined;
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setAnnouncementMode('off');
       setActiveIndex((prev) => wrapIndex(prev + 1, total));
     }, AUTOPLAY_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [isAutoPlaying, total]);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, isAutoPlaying, total]);
 
   const resetTilt = useCallback(() => {
     rawRotateX.set(0);
@@ -152,12 +165,14 @@ export function SpotlightSlideshow({
   );
 
   const handleStagePointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') return;
     pointerStartRef.current = { x: event.clientX, y: event.clientY };
     suppressNextClickRef.current = false;
   }, []);
 
   const handleStagePointerUp = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === 'touch') return;
       const start = pointerStartRef.current;
       pointerStartRef.current = null;
       if (!start || total <= 1) return;
@@ -176,6 +191,38 @@ export function SpotlightSlideshow({
     [goNext, goPrev, total],
   );
 
+  const handleStageTouchStart = useCallback((event: TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length === 0) return;
+    const touch = event.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    suppressNextClickRef.current = false;
+  }, []);
+
+  const handleStageTouchEnd = useCallback(
+    (event: TouchEvent<HTMLDivElement>) => {
+      const start = touchStartRef.current;
+      touchStartRef.current = null;
+      if (!start || event.changedTouches.length === 0 || total <= 1) return;
+      const touch = event.changedTouches[0];
+
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (Math.abs(dx) > SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
+        suppressNextClickRef.current = true;
+        if (dx < 0) {
+          goNext(true);
+        } else {
+          goPrev(true);
+        }
+      }
+    },
+    [goNext, goPrev, total],
+  );
+
+  const handleStageTouchCancel = useCallback(() => {
+    touchStartRef.current = null;
+  }, []);
+
   useEffect(() => {
     const node = carouselRef.current;
     if (!node) return undefined;
@@ -191,19 +238,25 @@ export function SpotlightSlideshow({
       }
     };
 
-    const onMouseEnter = () => setIsPointerInside(true);
-    const onMouseLeave = () => {
-      setIsPointerInside(false);
-      resetTilt();
+    const onPointerEnter = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'mouse') {
+        setIsPointerInside(true);
+      }
+    };
+    const onPointerLeave = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'mouse') {
+        setIsPointerInside(false);
+        resetTilt();
+      }
     };
 
     node.addEventListener('keydown', onKeyDown);
-    node.addEventListener('mouseenter', onMouseEnter);
-    node.addEventListener('mouseleave', onMouseLeave);
+    node.addEventListener('pointerenter', onPointerEnter);
+    node.addEventListener('pointerleave', onPointerLeave);
     return () => {
       node.removeEventListener('keydown', onKeyDown);
-      node.removeEventListener('mouseenter', onMouseEnter);
-      node.removeEventListener('mouseleave', onMouseLeave);
+      node.removeEventListener('pointerenter', onPointerEnter);
+      node.removeEventListener('pointerleave', onPointerLeave);
     };
   }, [goNext, goPrev, resetTilt, total]);
 
@@ -238,13 +291,18 @@ export function SpotlightSlideshow({
   }
 
   const counterLabel = `${String(activeIndex + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+  const visibleIndicatorIndices = getVisibleIndicatorIndices(activeIndex, total, 7);
 
   return (
     <section
       ref={carouselRef}
       aria-roledescription="carousel"
       aria-label="Product spotlight slideshow"
-      onFocusCapture={() => setIsFocusWithin(true)}
+      onFocusCapture={(event) => {
+        if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) {
+          setIsFocusWithin(true);
+        }
+      }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setIsFocusWithin(false);
@@ -321,7 +379,10 @@ export function SpotlightSlideshow({
           onPointerDown={handleStagePointerDown}
           onPointerUp={handleStagePointerUp}
           onPointerLeave={resetTilt}
-          className="relative my-3 flex h-[clamp(245px,40svh,395px)] w-full max-w-[1120px] touch-pan-y select-none items-center justify-center sm:my-5"
+          onTouchStart={handleStageTouchStart}
+          onTouchEnd={handleStageTouchEnd}
+          onTouchCancel={handleStageTouchCancel}
+          className="relative my-3 flex h-[clamp(245px,40svh,395px)] w-full max-w-[1120px] touch-pan-y select-none items-center justify-center sm:my-5 [&_img]:pointer-events-none"
           style={{ perspective: '1400px' }}
         >
           {/* 3D Elliptical Illuminated Floor Pedestal */}
@@ -342,14 +403,22 @@ export function SpotlightSlideshow({
           >
             {products.map((product, index) => {
               const offset = shortestCircularOffset(index, activeIndex, total);
+              if (Math.abs(offset) > 3) return null;
               const transform = getSlideTransform(offset, isCompact, reducedMotion);
               const isActive = offset === 0;
               const isNear = Math.abs(offset) <= 1;
+              const shouldPreload = Math.abs(offset) <= 2;
 
               return (
                 <motion.div
                   key={product.slug}
-                  initial={false}
+                  initial={{
+                    x: transform.x,
+                    z: transform.z,
+                    rotateY: transform.rotateY,
+                    scale: transform.scale,
+                    opacity: transform.opacity,
+                  }}
                   animate={{
                     x: transform.x,
                     z: transform.z,
@@ -391,6 +460,7 @@ export function SpotlightSlideshow({
                     >
                       <Link
                         href={`/products/${product.slug}`}
+                        draggable={false}
                         onClick={(event) => {
                           if (suppressNextClickRef.current) {
                             event.preventDefault();
@@ -456,7 +526,7 @@ export function SpotlightSlideshow({
                           slug={product.slug}
                           alt={`${product.name} product packaging`}
                           imageUrls={product.imageUrls}
-                          priority={isNear}
+                          priority={shouldPreload}
                           className="h-full w-full bg-transparent object-contain p-1 opacity-90 transition-opacity duration-200 group-hover:opacity-100"
                           iconClassName="h-14 w-14"
                         />
@@ -506,23 +576,31 @@ export function SpotlightSlideshow({
               </button>
 
               <div className="flex items-center" role="group" aria-label="Spotlight slides">
-                {products.map((product, index) => {
-                  const selected = index === activeIndex;
+                {visibleIndicatorIndices.map((slideIndex, position) => {
+                  const product = products.at(slideIndex);
+                  if (!product) return null;
+                  const selected = slideIndex === activeIndex;
+                  const isClippedEdge =
+                    total > visibleIndicatorIndices.length &&
+                    ((position === 0 && slideIndex > 0) ||
+                      (position === visibleIndicatorIndices.length - 1 && slideIndex < total - 1));
                   return (
                     <button
                       key={product.slug}
                       type="button"
-                      onClick={() => goToSlide(index, true)}
-                      aria-label={`Slide ${index + 1} of ${total}: ${product.name}`}
+                      onClick={() => goToSlide(slideIndex, true)}
+                      aria-label={`Slide ${slideIndex + 1} of ${total}: ${product.name}`}
                       aria-current={selected ? 'true' : undefined}
-                      className="group flex h-10 min-w-[24px] items-center justify-center px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#176b56] dark:focus-visible:outline-teal-300"
+                      className="group flex h-10 min-w-[20px] items-center justify-center px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#176b56] sm:min-w-[24px] dark:focus-visible:outline-teal-300"
                     >
                       <span
                         className={cn(
-                          'relative block h-1.5 overflow-hidden rounded-full transition-[width,background-color] duration-300',
+                          'relative block h-1.5 overflow-hidden rounded-full transition-[width,background-color,opacity] duration-300',
                           selected
                             ? 'w-7 bg-[#176b56]/25 dark:bg-teal-300/30'
-                            : 'w-1.5 bg-[#176b56]/30 group-hover:bg-[#176b56]/60 dark:bg-white/25 dark:group-hover:bg-white/55',
+                            : isClippedEdge
+                              ? 'w-1 bg-[#176b56]/20 group-hover:bg-[#176b56]/55 dark:bg-white/20 dark:group-hover:bg-white/50'
+                              : 'w-1.5 bg-[#176b56]/30 group-hover:bg-[#176b56]/60 dark:bg-white/25 dark:group-hover:bg-white/55',
                         )}
                       >
                         {selected && (

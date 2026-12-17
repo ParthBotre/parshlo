@@ -36,6 +36,25 @@ export function shortestCircularOffset(index: number, activeIndex: number, total
 }
 
 /**
+ * Returns a compact window of slide indices for pagination indicators so large
+ * catalogs stay in a single control row while preserving linear 1..N order.
+ */
+export function getVisibleIndicatorIndices(
+  activeIndex: number,
+  total: number,
+  maxVisible = 7,
+): number[] {
+  if (total <= 0 || maxVisible <= 0) return [];
+  if (total <= maxVisible) {
+    return Array.from({ length: total }, (_, i) => i);
+  }
+  const normalizedActive = wrapIndex(activeIndex, total);
+  const half = Math.floor(maxVisible / 2);
+  const start = Math.max(0, Math.min(normalizedActive - half, total - maxVisible));
+  return Array.from({ length: maxVisible }, (_, i) => start + i);
+}
+
+/**
  * Maps a signed circular offset to deterministic 3D stage coordinates.
  * Keeps `Math.abs(offset) <= 2` visible in perspective space and tucks further
  * slides cleanly out of view.

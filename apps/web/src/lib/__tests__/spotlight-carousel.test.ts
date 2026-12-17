@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getSlideTransform, shortestCircularOffset, wrapIndex } from '../spotlight-carousel';
+import {
+  getSlideTransform,
+  getVisibleIndicatorIndices,
+  shortestCircularOffset,
+  wrapIndex,
+} from '../spotlight-carousel';
 
 describe('wrapIndex', () => {
   it('wraps negative and overflow indices into range', () => {
@@ -58,5 +63,18 @@ describe('getSlideTransform', () => {
     });
     expect(neighbor.visible).toBe(false);
     expect(neighbor.opacity).toBe(0);
+  });
+});
+
+describe('getVisibleIndicatorIndices', () => {
+  it('returns all indices when total fits within maxVisible', () => {
+    expect(getVisibleIndicatorIndices(2, 5, 7)).toEqual([0, 1, 2, 3, 4]);
+    expect(getVisibleIndicatorIndices(0, 0, 7)).toEqual([]);
+  });
+
+  it('centers a sliding window around activeIndex for large catalogs', () => {
+    expect(getVisibleIndicatorIndices(0, 52, 7)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(getVisibleIndicatorIndices(10, 52, 7)).toEqual([7, 8, 9, 10, 11, 12, 13]);
+    expect(getVisibleIndicatorIndices(51, 52, 7)).toEqual([45, 46, 47, 48, 49, 50, 51]);
   });
 });

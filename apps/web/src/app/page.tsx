@@ -22,5 +22,10 @@ export default async function HomePage(): Promise<JSX.Element> {
     if (!(error instanceof ApiError) && !(error instanceof TypeError)) throw error;
   }
 
-  return <HomeShowcase spotlight={latestProducts(products, 9)} productCount={products.length} />;
+  return (
+    <HomeShowcase
+      spotlight={latestProducts(products, products.length)}
+      productCount={products.length}
+    />
+  );
 }
