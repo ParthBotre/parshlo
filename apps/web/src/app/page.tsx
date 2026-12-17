@@ -22,10 +22,12 @@ export default async function HomePage(): Promise<JSX.Element> {
     if (!(error instanceof ApiError) && !(error instanceof TypeError)) throw error;
   }
 
+  const activeProducts = products.filter((product) => product.status === 'ACTIVE');
+
   return (
     <HomeShowcase
-      spotlight={latestProducts(products, products.length)}
-      productCount={products.length}
+      spotlight={latestProducts(activeProducts, activeProducts.length)}
+      productCount={activeProducts.length}
     />
   );
 }
