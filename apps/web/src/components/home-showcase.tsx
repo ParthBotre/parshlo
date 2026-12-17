@@ -67,12 +67,12 @@ export function HomeShowcase({ spotlight, productCount }: HomeShowcaseProps): JS
                   <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#176b56] group-hover:underline dark:text-teal-200">
                     Explore <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <div className="mt-auto flex h-[200px] w-full max-w-[400px] items-center justify-center rounded-2xl border border-black/[0.05] bg-gradient-to-b from-white to-[#edf4f0] p-4 shadow-sm sm:h-[235px]">
+                  <div className="mt-auto flex h-[200px] w-full max-w-[400px] items-center justify-center overflow-hidden rounded-2xl border border-black/[0.06] bg-white shadow-sm sm:h-[235px]">
                     <ProductImage
                       slug={product.slug}
                       alt={`${product.name} product packaging`}
                       imageUrls={product.imageUrls}
-                      className="h-full w-full bg-transparent object-contain p-1 transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                      className="h-full w-full bg-white object-contain p-0 transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                       iconClassName="h-16 w-16"
                     />
                   </div>

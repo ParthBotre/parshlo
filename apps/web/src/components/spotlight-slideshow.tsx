@@ -468,42 +468,30 @@ export function SpotlightSlideshow({
                           }
                         }}
                         aria-label={`Explore ${product.name}`}
-                        className="group relative block h-full w-full rounded-[2rem] border border-black/10 bg-white/65 p-2.5 shadow-[0_32px_70px_-24px_rgba(16,65,52,0.42),0_0_0_1px_rgba(255,255,255,0.5)_inset] backdrop-blur-md transition-shadow duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176b56] sm:p-3.5 dark:border-white/15 dark:bg-white/[0.08] dark:shadow-[0_38px_85px_-20px_rgba(0,0,0,0.92),0_0_70px_-18px_rgba(45,212,191,0.28)] dark:focus-visible:outline-teal-300"
+                        className="group relative block h-full w-full rounded-[1.75rem] border border-black/10 bg-white/70 p-2 shadow-[0_32px_70px_-24px_rgba(16,65,52,0.42),0_0_0_1px_rgba(255,255,255,0.5)_inset] backdrop-blur-md transition-shadow duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176b56] dark:border-white/15 dark:bg-white/[0.08] dark:shadow-[0_38px_85px_-20px_rgba(0,0,0,0.92),0_0_70px_-18px_rgba(45,212,191,0.28)] dark:focus-visible:outline-teal-300"
                         style={{ transformStyle: 'preserve-3d' }}
                       >
-                        {/* Inner studio stage canvas (concentric radius: 32px outer - 12px padding = 20px) */}
+                        {/* Inner studio stage canvas (concentric radius: 28px outer - 8px padding = 20px) */}
                         <div
-                          className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[1.25rem] border border-black/[0.06] bg-gradient-to-b from-white via-[#fafdfb] to-[#e9f2ed] shadow-inner"
-                          style={{ transform: 'translateZ(14px)', transformStyle: 'preserve-3d' }}
+                          className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[1.25rem] border border-black/[0.06] bg-white"
+                          style={{ transform: 'translateZ(16px)' }}
                         >
-                          {/* Subtle inner spotlight wash */}
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(23,107,86,0.09),transparent_65%)]"
+                          <ProductImage
+                            slug={product.slug}
+                            alt={`${product.name} product packaging`}
+                            imageUrls={product.imageUrls}
+                            priority
+                            className="h-full w-full bg-white object-contain p-0 transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                            iconClassName="h-20 w-20"
                           />
                           {/* Dynamic pointer-tracking specular light sweep */}
                           {!reducedMotion && canHoverTilt && (
                             <motion.div
                               aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                              className="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                               style={{ backgroundImage: specularGradient }}
                             />
                           )}
-
-                          {/* Product packaging lifted in 3D Z-space */}
-                          <div
-                            className="relative flex h-full w-full items-center justify-center p-4 sm:p-6"
-                            style={{ transform: reducedMotion ? undefined : 'translateZ(38px)' }}
-                          >
-                            <ProductImage
-                              slug={product.slug}
-                              alt={`${product.name} product packaging`}
-                              imageUrls={product.imageUrls}
-                              priority
-                              className="h-full w-full bg-transparent object-contain p-0 drop-shadow-[0_22px_26px_rgba(14,48,37,0.24)] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                              iconClassName="h-20 w-20"
-                            />
-                          </div>
                         </div>
                       </Link>
                     </motion.div>
@@ -519,18 +507,20 @@ export function SpotlightSlideshow({
                         goToSlide(index, true);
                       }}
                       aria-label={`Show ${product.name} in spotlight`}
-                      className="group relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[1.75rem] border border-black/10 bg-white/55 p-2.5 text-left shadow-[0_22px_45px_-22px_rgba(14,50,39,0.35)] backdrop-blur-sm transition-[border-color,background-color] duration-200 hover:border-[#176b56]/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176b56] dark:border-white/10 dark:bg-white/[0.06] dark:hover:border-teal-300/40 dark:focus-visible:outline-teal-300"
+                      className="group relative flex h-full w-full flex-col overflow-hidden rounded-[1.5rem] border border-black/10 bg-white/60 p-2 text-left shadow-[0_22px_45px_-22px_rgba(14,50,39,0.35)] backdrop-blur-sm transition-[border-color,background-color] duration-200 hover:border-[#176b56]/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176b56] dark:border-white/10 dark:bg-white/[0.06] dark:hover:border-teal-300/40 dark:focus-visible:outline-teal-300"
                     >
-                      <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[1.125rem] border border-black/[0.05] bg-gradient-to-b from-white/95 to-[#eaf1ed]/95 p-4">
-                        <ProductImage
-                          slug={product.slug}
-                          alt={`${product.name} product packaging`}
-                          imageUrls={product.imageUrls}
-                          priority={shouldPreload}
-                          className="h-full w-full bg-transparent object-contain p-1 opacity-90 transition-opacity duration-200 group-hover:opacity-100"
-                          iconClassName="h-14 w-14"
-                        />
-                        <span className="pointer-events-none absolute inset-x-3 bottom-2.5 truncate rounded-full bg-[#11241e]/80 px-2.5 py-1 text-center text-[11px] font-medium text-white backdrop-blur-sm">
+                      <div className="flex h-full w-full flex-col overflow-hidden rounded-[1rem] border border-black/[0.06] bg-white">
+                        <div className="relative min-h-0 w-full flex-1 bg-white">
+                          <ProductImage
+                            slug={product.slug}
+                            alt={`${product.name} product packaging`}
+                            imageUrls={product.imageUrls}
+                            priority={shouldPreload}
+                            className="h-full w-full bg-white object-contain p-0 opacity-95 transition-opacity duration-200 group-hover:opacity-100"
+                            iconClassName="h-14 w-14"
+                          />
+                        </div>
+                        <span className="block w-full truncate border-t border-black/[0.06] bg-[#f7faf8] px-2.5 py-1.5 text-center text-[11px] font-medium text-[#172b26]">
                           {product.name}
                         </span>
                       </div>
