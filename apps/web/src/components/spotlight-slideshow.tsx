@@ -41,6 +41,11 @@ import { cn } from '@/lib/utils';
 interface SpotlightSlideshowProps {
   products: PublicProductView[];
   productCount: number;
+  eyebrow?: string;
+  secondaryHref?: string;
+  secondaryLabel?: string;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
 const AUTOPLAY_INTERVAL_MS = 5000;
@@ -50,6 +55,11 @@ const EASING = [0.2, 0, 0, 1] as const;
 export function SpotlightSlideshow({
   products,
   productCount,
+  eyebrow = 'Product Spotlight',
+  secondaryHref = '/products',
+  secondaryLabel,
+  emptyTitle = 'Explore the Parshlo portfolio.',
+  emptyDescription = 'Browse formulations, compositions, pack formats, and prescription details across our catalog.',
 }: SpotlightSlideshowProps): JSX.Element {
   const reducedMotion = Boolean(useReducedMotion());
   const total = products.length;
@@ -267,23 +277,23 @@ export function SpotlightSlideshow({
       <section className="relative isolate overflow-x-clip bg-[radial-gradient(ellipse_at_50%_0%,#ffffff_0%,#eef5f0_55%,#e1ece5_100%)] text-[#11241e] dark:bg-[radial-gradient(ellipse_at_50%_0%,#102a23_0%,#07110e_58%,#040907_100%)] dark:text-white">
         <div className="container relative flex min-h-[calc(100svh-4rem)] flex-col items-center justify-center px-4 py-16 text-center">
           <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#176b56] dark:text-teal-300">
-            Product Spotlight
+            {eyebrow}
           </p>
           <h1 className="font-display mt-4 max-w-3xl text-balance text-[clamp(2.1rem,4.2vw,3.5rem)] font-semibold leading-[1.06] tracking-[-0.045em]">
-            Explore the Parshlo portfolio.
+            {emptyTitle}
           </h1>
           <p className="mt-4 max-w-xl text-balance text-sm leading-6 text-[#4c6158] sm:text-base dark:text-slate-300">
-            Browse formulations, compositions, pack formats, and prescription details across our
-            catalog.
+            {emptyDescription}
           </p>
           <div className="mt-10 flex h-44 w-44 items-center justify-center rounded-[2rem] border border-black/10 bg-white/80 shadow-xl dark:border-white/15 dark:bg-white/10">
             <Pill className="h-16 w-16 text-[#176b56] dark:text-teal-300" aria-hidden="true" />
           </div>
           <Link
-            href="/products"
+            href={secondaryHref}
             className="mt-9 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#176b56] px-6 text-sm font-medium text-white transition-colors hover:bg-[#10513f] active:scale-[0.96] dark:bg-teal-300 dark:text-[#0b1513] dark:hover:bg-teal-200"
           >
-            View all products <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {secondaryLabel ?? 'View all products'}{' '}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       </section>
@@ -329,7 +339,7 @@ export function SpotlightSlideshow({
         {/* Top spotlight metadata & active product headline */}
         <div className="mx-auto flex w-full max-w-3xl flex-col items-center">
           <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#176b56] dark:text-teal-300">
-            <span>Product Spotlight</span>
+            <span>{eyebrow}</span>
             <span aria-hidden="true" className="opacity-40">
               ·
             </span>
@@ -546,10 +556,10 @@ export function SpotlightSlideshow({
               Explore product <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
-              href="/products"
+              href={secondaryHref}
               className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#176b56] hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current dark:text-teal-200"
             >
-              View all {productCount ? `${productCount} ` : ''}products{' '}
+              {secondaryLabel ?? `View all ${productCount ? `${productCount} ` : ''}products`}{' '}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>

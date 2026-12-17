@@ -27,7 +27,10 @@ export default async function ProtiloPage(): Promise<JSX.Element> {
   try {
     products = (await listPublicProducts({ cache: 'no-store' }))
       .filter(
-        (product) => product.name.toLowerCase().includes('protilo') && product.form === 'POWDER',
+        (product) =>
+          product.status === 'ACTIVE' &&
+          product.name.toLowerCase().includes('protilo') &&
+          product.form === 'POWDER',
       )
       .sort((a, b) => {
         const aIndex = VARIANT_ORDER.indexOf(a.slug);
@@ -38,7 +41,7 @@ export default async function ProtiloPage(): Promise<JSX.Element> {
         );
       });
   } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
+    if (!(error instanceof ApiError) && !(error instanceof TypeError)) throw error;
   }
 
   return <ProtiloShowcase products={products} />;

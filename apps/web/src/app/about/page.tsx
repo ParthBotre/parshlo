@@ -23,8 +23,6 @@ export const metadata: Metadata = {
 const STATS = [
   { value: '23', label: 'Years in the pharma industry' },
   { value: '100', label: 'Verified B2B partners' },
-  { value: '28', label: 'States served' },
-  { value: '100%', label: 'On-time dispatch rate' },
 ] as const;
 
 const CONCEPTS = [
@@ -133,7 +131,9 @@ export default function AboutPage(): JSX.Element {
               </div>
               <div className="flex items-baseline justify-between gap-4 py-3.5">
                 <dt className="text-muted-foreground">Core Focus</dt>
-                <dd className="text-right font-medium">Gynaecology &amp; Clinical Wellness</dd>
+                <dd className="text-right font-medium">
+                  Gynaecology, Orthopaedics &amp; Clinical Wellness
+                </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 py-3.5 last:pb-0">
                 <dt className="text-muted-foreground">Compliance</dt>
@@ -146,7 +146,7 @@ export default function AboutPage(): JSX.Element {
 
       {/* Key Metrics */}
       <section className="border-border/60 bg-background border-b">
-        <div className="md:divide-border/60 container grid grid-cols-2 gap-y-8 py-12 md:grid-cols-4 md:divide-x md:py-14">
+        <div className="md:divide-border/60 container grid grid-cols-2 gap-y-8 py-12 md:divide-x md:py-14">
           {STATS.map((stat, index) => (
             <div key={stat.label} className={index > 0 ? 'md:pl-8' : ''}>
               <p className="font-display text-4xl font-semibold tabular-nums tracking-[-0.05em] text-[#176b56] md:text-5xl dark:text-teal-300">

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { HomeShowcase } from '@/components/home-showcase';
+import { ProtiloShowcase } from '@/components/protilo-showcase';
 
 Object.assign(globalThis, { React });
 
@@ -60,5 +61,33 @@ describe('HomeShowcase SSR', () => {
     expect(html).toContain('Product Spotlight');
     expect(html).toContain('Explore the Parshlo portfolio.');
     expect(html).toContain('View all products');
+  });
+});
+
+describe('ProtiloShowcase SSR', () => {
+  it('renders the Protilo 3D spotlight and variant filter grid', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ProtiloShowcase, {
+        products: [
+          {
+            ...makeProduct('protilo-dm', 'PROTILO® - DM 400 GM POWDER (CHOCOLATE)'),
+            form: 'POWDER',
+            packaging: '400g Jar',
+          },
+          {
+            ...makeProduct('protilo-sf-kesar', 'PROTILO® - SF 200 GM POWDER (KESAR)'),
+            form: 'POWDER',
+            packaging: '200g Jar',
+          },
+        ],
+      }),
+    );
+
+    expect(html).toContain('Protilo Spotlight');
+    expect(html).toContain('01 / 02');
+    expect(html).toContain('Find your Protilo.');
+    expect(html).toContain('All variants');
+    expect(html).toContain('Protilo DM');
+    expect(html).toContain('Protilo SF');
   });
 });
