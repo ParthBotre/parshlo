@@ -22,7 +22,7 @@ export default function GlobalError({
       <div className="mt-8 flex gap-3">
         <Button onClick={reset}>Try again</Button>
         <Button variant="outline" asChild>
-          <a href="/">Go home</a>
+          <a href="/home">Go home</a>
         </Button>
       </div>
     </div>

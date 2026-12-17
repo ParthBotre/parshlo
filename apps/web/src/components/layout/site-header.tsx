@@ -6,6 +6,7 @@ import { BrandMark } from '@/components/brand/brand-mark';
 import { site } from '@/lib/site';
 
 const NAV = [
+  { href: '/home', label: 'Home' },
   { href: '/products', label: 'Products' },
   { href: '/gynae-spotlight', label: 'Gynae Spotlight' },
   { href: '/protilo', label: 'Protilo' },
@@ -20,7 +21,7 @@ export function SiteHeader(): JSX.Element {
     <header className="glass-nav border-border/60 sticky top-0 z-50 w-full border-b">
       <div className="container flex h-16 items-center justify-between">
         <Link
-          href="/"
+          href="/home"
           className="group flex items-center gap-2.5"
           aria-label={`${site.name} — home`}
         >
