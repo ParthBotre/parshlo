@@ -1,19 +1,19 @@
 import {
   Activity,
+  ArrowRight,
   ArrowUpRight,
-  CircuitBoard,
+  BadgeCheck,
+  Building2,
   FileCheck2,
   Globe2,
-  Lock,
+  Layers,
+  MapPin,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   Truck,
 } from 'lucide-react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
-
-import { ProductCta } from '@/components/layout/product-cta';
 
 export const metadata: Metadata = {
   title: 'About Parshlo',
@@ -27,210 +27,302 @@ const STATS = [
   { value: '100%', label: 'On-time dispatch rate' },
 ] as const;
 
-const PARTNERS = [
-  { icon: Truck, label: 'Distributors' },
-  { icon: CircuitBoard, label: 'Stockists' },
-  { icon: Activity, label: 'Chemists' },
-  { icon: Globe2, label: 'Wholesalers' },
-] as const;
-
-const FEATURES = [
-  {
-    icon: ShieldCheck,
-    title: 'Focused therapeutic portfolio',
-    body: 'A curated product range for gynaecology, wellness, and everyday clinical demand.',
-  },
-  {
-    icon: Lock,
-    title: 'Quality-first access',
-    body: 'Product details, packaging, and compliance information stay easy to inspect before ordering.',
-  },
-  {
-    icon: FileCheck2,
-    title: 'Clear product records',
-    body: 'Each SKU is maintained with form, packaging, prescription status, and marketed-by details.',
-  },
-  {
-    icon: TrendingUp,
-    title: 'Built for repeat demand',
-    body: 'The catalog supports fast discovery for products partners order and reorder often.',
-  },
-  {
-    icon: Sparkles,
-    title: 'Simple product discovery',
-    body: 'Searchable public pages make it easier to find the right medicine quickly.',
-  },
-  {
-    icon: Globe2,
-    title: 'Pan-India availability',
-    body: 'Parshlo supports partners across India from Pune, Maharashtra.',
-  },
-] as const;
-
 const CONCEPTS = [
   {
     prefix: 'PAR',
     meaning: 'Parenthood, Pregnancy, Protection',
-    body: 'Core aspects of gynaecology.',
+    body: 'Core aspects of gynaecology and maternal care.',
   },
-  { prefix: 'SH', meaning: 'She, Shield, Support', body: "Connected to women's wellness." },
-  { prefix: 'LO', meaning: 'Love, Longevity, Life', body: 'Care across every stage.' },
+  {
+    prefix: 'SH',
+    meaning: 'She, Shield, Support',
+    body: "Focused on women's health and everyday wellness.",
+  },
+  {
+    prefix: 'LO',
+    meaning: 'Love, Longevity, Life',
+    body: 'Consistent care across every stage of life.',
+  },
+] as const;
+
+const PARTNERS = [
+  { icon: Truck, label: 'Distributors', detail: 'Regional & state supply networks' },
+  { icon: Building2, label: 'Stockists', detail: 'Authorized wholesale stock points' },
+  { icon: Activity, label: 'Chemists', detail: 'Licensed retail & clinical pharmacies' },
+  { icon: Globe2, label: 'Wholesalers', detail: 'High-volume repeat fulfillment' },
+] as const;
+
+const PILLARS = [
+  {
+    icon: Layers,
+    title: 'Focused therapeutic portfolio',
+    body: 'A curated range spanning gynaecology, bone & joint care, nutrition, and everyday clinical demand.',
+  },
+  {
+    icon: FileCheck2,
+    title: 'Transparent SKU records',
+    body: 'Every product profile lists composition, dosage form, pack format, and prescription status upfront.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Frictionless digital ordering',
+    body: 'Approved partners review stock and place compliant wholesale orders without spreadsheets or back-and-forth calls.',
+  },
+  {
+    icon: MapPin,
+    title: 'Pan-India reach from Pune',
+    body: 'Coordinated dispatch operations serving verified medical partners across India from Pune, Maharashtra.',
+  },
 ] as const;
 
 export default function AboutPage(): JSX.Element {
   return (
     <div>
-      <section className="relative overflow-hidden bg-[#102f29] text-white">
-        <div className="pointer-events-none absolute -right-20 -top-48 h-[38rem] w-[38rem] rounded-full border border-teal-200/15" />
-        <div className="pointer-events-none absolute -right-8 -top-28 h-[27rem] w-[27rem] rounded-full border border-teal-200/15" />
-        <div className="container relative grid gap-8 py-20 md:grid-cols-[0.9fr_1.1fr] md:items-end md:gap-16 md:py-28">
+      {/* Editorial Hero */}
+      <section className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#ffffff_0%,#eef5f0_56%,#dfebe4_100%)] text-[#11241e] dark:bg-[radial-gradient(ellipse_at_50%_0%,#102b23_0%,#07110e_58%,#040907_100%)] dark:text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-full bg-[radial-gradient(circle_at_82%_20%,rgba(23,107,86,0.14),transparent_48%)] dark:bg-[radial-gradient(circle_at_82%_20%,rgba(45,212,191,0.14),transparent_48%)]"
+        />
+        <div className="container relative grid gap-10 py-16 md:grid-cols-[1.15fr_0.85fr] md:items-center md:gap-14 md:py-24">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-teal-200">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#176b56] dark:text-teal-300">
               About Parshlo
             </p>
-            <h1 className="font-display mt-5 text-balance text-5xl font-semibold leading-[1.02] tracking-[-0.055em] md:text-7xl">
+            <h1 className="font-display mt-4 text-balance text-4xl font-semibold leading-[1.03] tracking-[-0.045em] sm:text-5xl md:text-6xl">
               Care through every stage.
             </h1>
+            <p className="mt-5 max-w-xl text-base leading-7 text-[#495f55] sm:text-lg sm:leading-8 dark:text-slate-300">
+              Parshlo is a vertically integrated pharmaceutical company supplying quality
+              formulations to hospitals, distributors, stockists, and pharmacies across India since
+              2024.
+            </p>
+            <p className="mt-3 max-w-xl text-sm leading-7 text-[#556b61] sm:text-base dark:text-slate-400">
+              Our B2B platform pairs clear product records with compliant wholesale ordering —
+              replacing spreadsheets, paper chasing, and manual follow-ups.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link
+                href="/products"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#176b56] px-6 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:bg-[#10513f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b56] active:scale-[0.96] dark:bg-teal-300 dark:text-[#0b1513] dark:hover:bg-teal-200 dark:focus-visible:outline-teal-300"
+              >
+                Explore products <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/certifications"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#176b56] hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current dark:text-teal-200"
+              >
+                View certifications <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
-          <div className="max-w-xl space-y-5 text-base leading-8 text-teal-50/80 md:text-lg">
-            <p>
-              Parshlo is a vertically integrated pharmaceutical manufacturer supplying formulations
-              to hospitals, distributors, and pharmacies across India since 2024.
+
+          <div className="rounded-[1.75rem] border border-black/10 bg-white/75 p-6 shadow-[0_24px_55px_-28px_rgba(16,65,52,0.28)] backdrop-blur-md sm:p-8 dark:border-white/15 dark:bg-white/[0.06]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#176b56] dark:text-teal-300">
+              At a glance
             </p>
-            <p>
-              Our digital procurement platform gives verified B2B partners a clearer way to review
-              products and place compliant wholesale orders, without spreadsheets, paper invoices,
-              or back-and-forth calls.
-            </p>
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 pt-2 text-sm font-semibold text-teal-200 hover:text-white"
-            >
-              Explore our products <ArrowUpRight className="h-4 w-4" />
-            </Link>
+            <dl className="mt-5 divide-y divide-black/[0.07] text-sm dark:divide-white/10">
+              <div className="flex items-baseline justify-between gap-4 py-3.5 first:pt-0">
+                <dt className="text-muted-foreground">Headquarters</dt>
+                <dd className="text-right font-medium">Pune, Maharashtra</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-3.5">
+                <dt className="text-muted-foreground">Model</dt>
+                <dd className="text-right font-medium">Strictly B2B Wholesale</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-3.5">
+                <dt className="text-muted-foreground">Core Focus</dt>
+                <dd className="text-right font-medium">Gynaecology &amp; Clinical Wellness</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-3.5 last:pb-0">
+                <dt className="text-muted-foreground">Compliance</dt>
+                <dd className="text-right font-medium">GSTIN · FSSAI · Drug License</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </section>
 
-      <section className="border-border/60 border-b">
-        <div className="container grid grid-cols-2 gap-8 py-12 md:grid-cols-4 md:py-16">
-          {STATS.map((stat) => (
-            <div key={stat.label}>
-              <p className="font-display text-primary text-4xl font-semibold tracking-[-0.05em] md:text-5xl">
+      {/* Key Metrics */}
+      <section className="border-border/60 bg-background border-b">
+        <div className="md:divide-border/60 container grid grid-cols-2 gap-y-8 py-12 md:grid-cols-4 md:divide-x md:py-14">
+          {STATS.map((stat, index) => (
+            <div key={stat.label} className={index > 0 ? 'md:pl-8' : ''}>
+              <p className="font-display text-4xl font-semibold tabular-nums tracking-[-0.05em] text-[#176b56] md:text-5xl dark:text-teal-300">
                 {stat.value}
               </p>
-              <p className="text-muted-foreground mt-2 text-sm">{stat.label}</p>
+              <p className="text-muted-foreground mt-2 text-sm leading-5">{stat.label}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="container grid gap-12 py-20 md:grid-cols-[0.8fr_1.2fr] md:py-24">
+      {/* Name Etymology: PAR - SH - LO */}
+      <section className="container grid gap-10 py-16 md:grid-cols-[0.82fr_1.18fr] md:items-start md:gap-12 md:py-24">
         <div>
-          <p className="text-primary text-xs font-bold uppercase tracking-[0.22em]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#176b56] dark:text-teal-300">
             The meaning behind our name
           </p>
-          <h2 className="font-display mt-4 text-4xl font-semibold tracking-[-0.045em] md:text-5xl">
+          <h2 className="font-display mt-3 text-balance text-3xl font-semibold tracking-[-0.04em] sm:text-4xl md:text-5xl">
             PARSHLO represents care.
           </h2>
-          <p className="text-muted-foreground mt-5 max-w-md leading-7">
-            Together, the name speaks to protecting and supporting women with care throughout the
-            reproductive journey.
+          <p className="text-muted-foreground mt-4 max-w-md text-sm leading-7 sm:text-base">
+            Every syllable reflects our commitment to protecting and supporting women and families
+            with dependable formulations.
           </p>
         </div>
+
         <div className="grid gap-4 sm:grid-cols-3">
           {CONCEPTS.map((concept) => (
             <div
               key={concept.prefix}
-              className="border-border/70 bg-card rounded-[1.5rem] border p-6"
+              className="flex flex-col rounded-[1.5rem] border border-black/[0.08] bg-[#f7faf8] p-6 dark:border-white/10 dark:bg-[#111c19]"
             >
-              <p className="font-display text-primary text-4xl font-semibold tracking-tight">
+              <span className="font-display text-3xl font-semibold tracking-tight text-[#176b56] sm:text-4xl dark:text-teal-300">
                 {concept.prefix}
-              </p>
-              <h3 className="mt-5 text-sm font-semibold">{concept.meaning}</h3>
+              </span>
+              <h3 className="mt-5 text-sm font-semibold leading-snug">{concept.meaning}</h3>
               <p className="text-muted-foreground mt-2 text-sm leading-6">{concept.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="border-border/60 dark:bg-card/30 border-y bg-[#f5f8f6]">
-        <div className="container py-20 md:py-24">
-          <div className="max-w-2xl">
-            <p className="text-primary text-xs font-bold uppercase tracking-[0.22em]">
+      {/* Partner Network & Platform Pillars */}
+      <section className="border-border/60 border-y bg-[#f5f8f6] dark:bg-[#0d1714]">
+        <div className="container grid gap-14 py-16 md:py-24 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#176b56] dark:text-teal-300">
               Who we work with
             </p>
-            <h2 className="font-display mt-4 text-4xl font-semibold tracking-[-0.045em] md:text-5xl">
+            <h2 className="font-display mt-3 text-balance text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
               Built for pharma partners.
             </h2>
-            <p className="text-muted-foreground mt-5 leading-7">
-              The public catalog makes discovery simple. Pricing and ordering remain available to
-              verified accounts.
+            <p className="text-muted-foreground mt-4 max-w-lg text-sm leading-7 sm:text-base">
+              Our public catalog makes formulation review open and effortless, while wholesale
+              pricing and ordering remain dedicated to KYC-verified B2B accounts.
             </p>
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {PARTNERS.map((partner) => (
-              <div
-                key={partner.label}
-                className="border-border/70 bg-background flex items-center gap-4 rounded-2xl border p-5"
-              >
-                <span className="bg-primary/10 text-primary flex h-11 w-11 items-center justify-center rounded-xl">
-                  <partner.icon className="h-5 w-5" />
-                </span>
-                <span className="font-medium">{partner.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      <section className="container py-20 md:py-24">
-        <div className="max-w-2xl">
-          <p className="text-primary text-xs font-bold uppercase tracking-[0.22em]">
-            How the platform works
-          </p>
-          <h2 className="font-display mt-4 text-4xl font-semibold tracking-[-0.045em] md:text-5xl">
-            Clear information. Confident review.
-          </h2>
-        </div>
-        <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature) => (
-            <div
-              key={feature.title}
-              className="border-border/70 bg-card rounded-[1.5rem] border p-7"
-            >
-              <span className="bg-primary/10 text-primary flex h-12 w-12 items-center justify-center rounded-xl">
-                <feature.icon className="h-5 w-5" />
-              </span>
-              <h3 className="font-display mt-6 text-lg font-semibold">{feature.title}</h3>
-              <p className="text-muted-foreground mt-3 text-sm leading-6">{feature.body}</p>
+            <div className="mt-8 grid gap-3.5 sm:grid-cols-2">
+              {PARTNERS.map((partner) => (
+                <div
+                  key={partner.label}
+                  className="flex items-start gap-3.5 rounded-2xl border border-black/[0.07] bg-white p-4 dark:border-white/10 dark:bg-[#13201c]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#176b56]/10 text-[#176b56] dark:bg-teal-300/10 dark:text-teal-300">
+                    <partner.icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="font-medium leading-tight">{partner.label}</p>
+                    <p className="text-muted-foreground mt-1 text-xs leading-5">{partner.detail}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
-          <div className="border-border/70 bg-card rounded-[1.5rem] border p-7">
-            <h3 className="font-display text-xl font-semibold">Compliance first</h3>
-            <p className="text-muted-foreground mt-3 text-sm leading-6">
-              Every account is verified against GSTIN, drug license, and/or pharmacy registration.
-              Transactions have an audit trail.
-            </p>
           </div>
-          <div className="border-border/70 bg-card rounded-[1.5rem] border p-7">
-            <h3 className="font-display text-xl font-semibold">Certified quality</h3>
-            <p className="text-muted-foreground mt-3 text-sm leading-6">
-              A premium supply chain with batch traceability from raw material to dispatch.
+
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#176b56] dark:text-teal-300">
+              How the platform works
             </p>
+            <h2 className="font-display mt-3 text-balance text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
+              Clear information. Confident review.
+            </h2>
+
+            <div className="mt-8 space-y-5">
+              {PILLARS.map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="flex items-start gap-4 rounded-2xl border border-black/[0.06] bg-white/80 p-4 dark:border-white/10 dark:bg-[#13201c]/80"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#176b56]/10 text-[#176b56] dark:bg-teal-300/10 dark:text-teal-300">
+                    <pillar.icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-base font-semibold">{pillar.title}</h3>
+                    <p className="text-muted-foreground mt-1 text-sm leading-6">{pillar.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="container pb-20">
-        <ProductCta
-          eyebrow="The Parshlo portfolio"
-          title="Our product range is where the partnership starts."
-          description="Explore formulations and pack formats, then sign in when you are ready to order."
-        />
-      </div>
+      {/* Compliance & Quality */}
+      <section className="container py-16 md:py-24">
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="rounded-[1.75rem] border border-black/[0.08] bg-[#f7faf8] p-7 sm:p-8 dark:border-white/10 dark:bg-[#111c19]">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#176b56]/10 text-[#176b56] dark:bg-teal-300/10 dark:text-teal-300">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h2 className="font-display mt-5 text-2xl font-semibold tracking-[-0.03em]">
+              Compliance first
+            </h2>
+            <p className="text-muted-foreground mt-3 text-sm leading-7 sm:text-base">
+              Every B2B account is verified against GSTIN, state drug license, and pharmacy
+              registration before wholesale pricing is unlocked, with full audit trails on orders.
+            </p>
+            <Link
+              href="/certifications"
+              className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#176b56] hover:underline dark:text-teal-300"
+            >
+              Inspect licenses &amp; registrations{' '}
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="rounded-[1.75rem] border border-black/[0.08] bg-[#f7faf8] p-7 sm:p-8 dark:border-white/10 dark:bg-[#111c19]">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#176b56]/10 text-[#176b56] dark:bg-teal-300/10 dark:text-teal-300">
+              <BadgeCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h2 className="font-display mt-5 text-2xl font-semibold tracking-[-0.03em]">
+              Certified quality
+            </h2>
+            <p className="text-muted-foreground mt-3 text-sm leading-7 sm:text-base">
+              An accountable supply chain built around batch traceability from formulation through
+              final dispatch, backed by our dedicated team.
+            </p>
+            <Link
+              href="/people"
+              className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#176b56] hover:underline dark:text-teal-300"
+            >
+              Meet the Parshlo team <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom Portfolio CTA */}
+      <section className="bg-[#eaf1eb] px-4 py-16 text-center sm:py-20 dark:bg-[#10211a]">
+        <div className="container mx-auto max-w-2xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#176b56] dark:text-teal-300">
+            The Parshlo portfolio
+          </p>
+          <h2 className="font-display mt-3 text-balance text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
+            Our product range is where the partnership starts.
+          </h2>
+          <p className="text-muted-foreground mt-3 text-sm leading-7 sm:text-base">
+            Explore active formulations in our 3D spotlight or full catalog, then sign in when you
+            are ready to order.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-6">
+            <Link
+              href="/products"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#176b56] px-6 text-sm font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:bg-[#10513f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b56] active:scale-[0.96] dark:bg-teal-300 dark:text-[#0b1513] dark:hover:bg-teal-200 dark:focus-visible:outline-teal-300"
+            >
+              Browse products <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/home"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#176b56] hover:underline dark:text-teal-200"
+            >
+              View 3D Spotlight <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
