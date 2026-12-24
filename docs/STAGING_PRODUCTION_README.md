@@ -1,5 +1,7 @@
 # Parshlo Staging + Production Operations
 
+**Infrastructure note (2026-12-24):** The staging API, worker, PostgreSQL, Redis, and Caddy now run on DigitalOcean, and production is not yet live. Some hosting, Auth0, email, and storage assumptions below are historical. Use the [production cutover runbook](runbooks/production-cutover-2026-12.md) for the current launch sequence and verified baseline.
+
 This is the operating guide for taking Parshlo from local development to employee staging and then production without losing live data.
 
 ## Environment Model

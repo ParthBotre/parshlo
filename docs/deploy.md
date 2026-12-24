@@ -1,13 +1,15 @@
 # Deployment guide
 
-This guide has two parts:
+This guide contains historical infrastructure notes. For the current DigitalOcean staging server and the production launch, use the [production cutover runbook](runbooks/production-cutover-2026-12.md). The Oracle commands below are preserved for reference and must not be used for the current staging server.
 
-- **Current staging**: Vercel web (`https://staging.parshlo.com` behind Cloudflare Access OTP) plus an Oracle Cloud Always-Free Compute VM (`163.192.211.151`) running Caddy (with Cloudflare Origin CA certificate), API (`parshlo-api`), Postgres 16 (`parshlo-postgres`), and Redis 7 (`parshlo-redis`).
+This guide has two historical parts:
+
+- **Former Oracle staging**: Vercel web (`https://staging.parshlo.com` behind Cloudflare Access OTP) plus the retired Oracle VM (`163.192.211.151`). Current staging API, worker, PostgreSQL, Redis, and Caddy run on DigitalOcean (`168.144.68.124`).
 - **Future production**: production database cluster plus a hardened app/runtime deployment. The Terraform/AWS section is a reference target, not the current staging path.
 
-## Current staging API deploy (Oracle Cloud VM)
+## Historical Oracle staging API deploy (do not run)
 
-Staging web deploys automatically from Vercel after a push to `staging`. The API must be deployed on the Oracle Cloud VM (`163.192.211.151`):
+At that time, staging web deployed from Vercel after a push to `staging`, and the API was deployed on the Oracle Cloud VM (`163.192.211.151`):
 
 ```bash
 # 1. SSH into the Oracle Cloud staging instance
