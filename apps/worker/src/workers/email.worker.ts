@@ -21,6 +21,9 @@ import {
 } from '../email/templates.js';
 import { createEmailTransport, type EmailTransport } from '../email/transport.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RESEND_SEND_SPACING_MS = 150;
+
 function senderForKind(kind: SendEmailJob['kind']): string {
   if (kind.startsWith('ORDER_')) {
     return config.EMAIL_FROM_ORDERS ?? config.EMAIL_FROM_DEFAULT ?? config.EMAIL_FROM;
@@ -42,7 +45,7 @@ export function createEmailWorker({
 }): Worker {
   const send = transport ?? createEmailTransport();
 
-  return new Worker(
+  const worker = new Worker(
     QUEUE_EMAIL,
     async (job) => {
       const data = SendEmailJob.parse(job.data);
@@ -80,17 +83,34 @@ export function createEmailWorker({
         }
       })();
 
-      await send.send({
-        to: data.to,
-        cc: data.cc,
-        bcc: data.bcc,
-        from: senderForKind(data.kind),
-        replyTo: data.replyTo ?? config.EMAIL_REPLY_TO,
-        subject: data.subjectOverride ?? rendered.subject,
-        html: rendered.html,
-        text: rendered.text,
-        attachments: data.attachments,
-      });
+      if (config.EMAIL_TRANSPORT === 'resend') {
+        await new Promise((resolve) => setTimeout(resolve, RESEND_SEND_SPACING_MS));
+      }
+
+      try {
+        await send.send({
+          to: data.to,
+          cc: data.cc,
+          bcc: data.bcc,
+          from: senderForKind(data.kind),
+          replyTo: data.replyTo ?? config.EMAIL_REPLY_TO,
+          subject: data.subjectOverride ?? rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
+          attachments: data.attachments,
+        });
+      } catch (error) {
+        if (
+          config.EMAIL_TRANSPORT === 'resend' &&
+          error instanceof Error &&
+          /daily email sending quota/i.test(error.message)
+        ) {
+          await worker.rateLimit(DAY_MS);
+          log.warn('Resend daily quota reached; email remains queued');
+          throw Worker.RateLimitError();
+        }
+        throw error;
+      }
 
       // Write to NotificationLog if available (best-effort, never fails the job).
       try {
@@ -111,7 +131,13 @@ export function createEmailWorker({
     },
     {
       connection,
-      concurrency: config.WORKER_CONCURRENCY_EMAIL,
+      concurrency: config.EMAIL_TRANSPORT === 'resend' ? 1 : config.WORKER_CONCURRENCY_EMAIL,
+      limiter:
+        config.EMAIL_TRANSPORT === 'resend'
+          ? { max: config.RESEND_DAILY_LIMIT, duration: DAY_MS }
+          : undefined,
     },
   );
+
+  return worker;
 }
