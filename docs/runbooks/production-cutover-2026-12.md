@@ -45,6 +45,16 @@ The older `docs/deploy.md`, `docs/release-process.md`, and `docs/STAGING_PRODUCT
 
 ## Gate 0 — decisions and safe preparation
 
+### Step 1: owner action checklist
+
+1. **Choose the recovery target after launch.** State the maximum acceptable age of data after a sudden production-server loss (for example, 4 hours, 1 hour, or zero). The planned staging-to-production transfer can have zero missed writes by freezing writes before the final copy. A single $6 server with periodic backups cannot promise zero lost writes after a later failure; zero requires a different replicated design and budget.
+2. **Choose the offsite backup budget and retention.** Approve a destination outside the production Droplet and how long copies are kept. The operator will configure encryption, automatic database/Redis/config backups, monitoring, and a test restore before launch. DigitalOcean's $6 Droplet price excludes optional backups and snapshots; record those charges before enabling them.
+3. **Confirm the authentication boundary.** Recommended: keep the existing Auth0 tenant so current user identities remain intact, but create a separate production Regular Web Application and production API audience. The operator will set the production callback to `https://parshlo.com/api/auth/callback`, logout to `https://parshlo.com`, web origin to `https://parshlo.com`, and a matching audience in the production web and API. Keep staging's current application and URLs active through cutover. Do not send Auth0 secrets in chat.
+4. **Make the needed consoles available.** Sign in to DigitalOcean, Auth0, Cloudflare, Vercel, and Resend when the operator reaches their setup gates. No owner action is needed in these consoles before the three decisions above; do not change DNS or delete staging yet.
+5. **Review the release candidate.** The operator reviews and commits the email-throttle changes, opens the `staging` to `main` PR, and supplies the test results and exact release revision. Review and approve that PR before production images are built. The operator records the approved revision in this runbook.
+
+The owner has already authorized a temporary second $6 Droplet for transfer and verification. The two Droplets bill concurrently until the old staging Droplet is destroyed; backup and snapshot charges are additional. Do not repeat this approval unless the actual plan or price changes.
+
 - [x] Record source services, data counts, queue state, public routes, disk capacity, and repository state above.
 - [ ] Set a production backup destination **outside the production Droplet**, retention, encryption/key recovery, and a tested restore. Decide the acceptable recovery point after launch. If the requirement is literally zero lost acknowledged writes during a server failure, design synchronous durable replication before launch; a daily dump does not meet it.
 - [ ] Decide whether production shares the current Auth0 tenant/API audience or receives separate production credentials and audience. Document the chosen token boundary and test both environments.
@@ -109,6 +119,7 @@ Append one line per action. Include the timestamp in America/Chicago, actor, tar
 | 2026-12-24     | Created this runbook.                                                                                                             | Plan and gates are in version-controlled repository documentation.                                                                                               | Revert this documentation edit if the launch plan changes.  |
 | 2026-12-24     | Marked Oracle-era guidance in `docs/deploy.md`, `docs/release-process.md`, and `docs/STAGING_PRODUCTION_README.md` as historical. | Current DigitalOcean host and this runbook are linked from the three files.                                                                                      | Revert those documentation edits if infrastructure changes. |
 | 2026-12-24     | Validated the source backup and focused worker checks.                                                                            | Database, Redis, and config checksums OK; dump TOC readable; staging readiness 200. Worker tests 4/4, typecheck, lint, and runbook formatting passed on Node 22. | No live service changed.                                    |
+| 2026-12-24     | Added the owner's Step 1 action checklist and reran local repository checks.                                                      | `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` passed on Node 22 (Turborepo cache used).                                                           | No live service changed.                                    |
 
 ## Current next action
 
