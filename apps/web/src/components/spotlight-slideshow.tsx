@@ -65,7 +65,6 @@ export function SpotlightSlideshow({
   const total = products.length;
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPausedByUser, setIsPausedByUser] = useState(false);
-  const [isPointerInside, setIsPointerInside] = useState(false);
   const [isFocusWithin, setIsFocusWithin] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
   const [canHoverTilt, setCanHoverTilt] = useState(false);
@@ -112,8 +111,7 @@ export function SpotlightSlideshow({
     }
   }, [activeIndex, total]);
 
-  const isAutoPlaying =
-    total > 1 && !reducedMotion && !isPausedByUser && !isPointerInside && !isFocusWithin;
+  const isAutoPlaying = total > 1 && !isPausedByUser && !isFocusWithin;
 
   const goToSlide = useCallback(
     (nextIndex: number, manual = true) => {
@@ -248,24 +246,16 @@ export function SpotlightSlideshow({
       }
     };
 
-    const onPointerEnter = (event: globalThis.PointerEvent) => {
-      if (event.pointerType === 'mouse') {
-        setIsPointerInside(true);
-      }
-    };
     const onPointerLeave = (event: globalThis.PointerEvent) => {
       if (event.pointerType === 'mouse') {
-        setIsPointerInside(false);
         resetTilt();
       }
     };
 
     node.addEventListener('keydown', onKeyDown);
-    node.addEventListener('pointerenter', onPointerEnter);
     node.addEventListener('pointerleave', onPointerLeave);
     return () => {
       node.removeEventListener('keydown', onKeyDown);
-      node.removeEventListener('pointerenter', onPointerEnter);
       node.removeEventListener('pointerleave', onPointerLeave);
     };
   }, [goNext, goPrev, resetTilt, total]);
@@ -455,9 +445,9 @@ export function SpotlightSlideshow({
                 >
                   {isActive ? (
                     <motion.div
-                      animate={reducedMotion || isPointerInside ? { y: 0 } : { y: [0, -7, 0] }}
+                      animate={reducedMotion || isPausedByUser ? { y: 0 } : { y: [0, -7, 0] }}
                       transition={
-                        reducedMotion || isPointerInside
+                        reducedMotion || isPausedByUser
                           ? { duration: 0.3, ease: 'easeOut' }
                           : { duration: 4.8, repeat: Infinity, ease: 'easeInOut' }
                       }
