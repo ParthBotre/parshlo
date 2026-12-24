@@ -1,6 +1,6 @@
 # Release process
 
-Parshlo currently uses `staging` for employee testing and `main` as the future production release line. Staging web deploys through Vercel automatically after pushes to `staging`; the staging API is deployed manually on the DigitalOcean droplet.
+Parshlo currently uses `staging` for employee testing and `main` as the future production release line. Staging web deploys through Vercel after pushes to `staging`; the staging API and worker run on DigitalOcean (`168.144.68.124`). Follow the [production cutover runbook](runbooks/production-cutover-2026-12.md) for the launch. The Oracle commands below are historical and must not be used for current staging.
 
 ## Branch model
 
@@ -20,14 +20,16 @@ fix(kyc): reject duplicate GSTIN with 409
 docs(deploy): refresh terraform variable matrix
 ```
 
-## Current Staging Release
+## Historical Oracle Staging Release (do not run)
 
 1. Land the code on `staging`.
-2. Vercel builds and deploys `apps/web`.
-3. SSH into the staging droplet and deploy the API:
+2. Vercel builds and deploys `apps/web` (`staging.parshlo.com`).
+3. SSH into the Oracle Cloud staging VM (`163.192.211.151`) and deploy the API:
 
 ```bash
-cd /opt/parshlo
+ssh ubuntu@163.192.211.151
+
+cd /opt/parshlo/repo
 git pull origin staging
 
 docker build -f infra/docker/api.Dockerfile -t parshlo-api:staging .

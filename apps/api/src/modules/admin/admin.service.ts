@@ -59,7 +59,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import {
   renderExpenseSlipPdf,
   renderSalarySlipPdf,
-  renderWorkReportCsv,
+  renderWorkReportExcel,
   renderWorkReportPdf,
 } from '../hr/hr-pdf.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -1654,7 +1654,7 @@ export class AdminService {
       employeeId,
       periodMonth,
     );
-    const bytes = renderWorkReportCsv(
+    const bytes = renderWorkReportExcel(
       {
         employeeName: record.employee.fullName,
         employeeCode: record.employeeCode,
@@ -1666,8 +1666,8 @@ export class AdminService {
     );
 
     return {
-      fileName: `work_report_${record.employeeCode}_${periodMonth}.csv`,
-      contentType: 'text/csv',
+      fileName: `work_report_${record.employeeCode}_${periodMonth}.xls`,
+      contentType: 'application/vnd.ms-excel',
       contentBase64: Buffer.from(bytes).toString('base64'),
     };
   }
@@ -1750,8 +1750,9 @@ export class AdminService {
             ? 'APPOINTMENT LETTER ACKNOWLEDGEMENT'
             : 'APPOINTMENT LETTER';
     const fileName = existingDocument?.fileName ?? `${referenceNumber.replace(/[/-]/g, '_')}.pdf`;
+    const documentDate = input.documentDate ? parseDateOnly(input.documentDate) : null;
     const lines = (() => {
-      if (input.type === 'OFFER_LETTER') return this.offerLetterLines(record);
+      if (input.type === 'OFFER_LETTER') return this.offerLetterLines(record, documentDate);
       if (input.type === 'INCREMENT_LETTER') {
         return this.incrementLetterLines(
           record,
@@ -1761,9 +1762,9 @@ export class AdminService {
         );
       }
       if (input.type === 'APPOINTMENT_ACKNOWLEDGEMENT') {
-        return this.appointmentAcknowledgementLines(record, referenceNumber);
+        return this.appointmentAcknowledgementLines(record, referenceNumber, documentDate);
       }
-      return this.appointmentLetterLines(record, referenceNumber);
+      return this.appointmentLetterLines(record, referenceNumber, documentDate);
     })();
     const bytes = await this.renderHrPdf(title, lines);
 
@@ -1782,6 +1783,7 @@ export class AdminService {
             roleTitle: record.roleTitle,
             incrementAmountPaise: input.incrementAmountPaise ?? undefined,
             effectiveDate: input.effectiveDate ?? undefined,
+            documentDate: input.documentDate ?? undefined,
             generatedOn: formatDateOnly(new Date()),
             delivery,
           },
@@ -2623,11 +2625,12 @@ export class AdminService {
 
   private offerLetterLines(
     record: Awaited<ReturnType<AdminService['getHrRecordOrThrow']>>,
+    documentDate?: Date | null,
   ): string[] {
     const annualGross = toNumber(record.grossMonthlyPaise) * 12;
     const displayName = this.hrDisplayName(record);
     return [
-      `Date: ${formatDateDisplay(record.offerDate ?? new Date())}`,
+      `Date: ${formatDateDisplay(documentDate ?? record.offerDate ?? new Date())}`,
       'Place: Pune, MH, INDIA',
       '',
       displayName,
@@ -2656,6 +2659,7 @@ export class AdminService {
   private appointmentLetterLines(
     record: Awaited<ReturnType<AdminService['getHrRecordOrThrow']>>,
     referenceNumber: string,
+    documentDate?: Date | null,
   ): string[] {
     const displayName = this.hrDisplayName(record);
     const terms = [
@@ -2677,7 +2681,7 @@ export class AdminService {
     ];
     return [
       `Ref No: ${referenceNumber}`,
-      `Date: ${formatDateDisplay(record.appointmentDate ?? new Date())}`,
+      `Date: ${formatDateDisplay(documentDate ?? record.appointmentDate ?? new Date())}`,
       '',
       displayName,
       record.address,
@@ -2719,10 +2723,11 @@ export class AdminService {
   private appointmentAcknowledgementLines(
     record: Awaited<ReturnType<AdminService['getHrRecordOrThrow']>>,
     referenceNumber: string,
+    documentDate?: Date | null,
   ): string[] {
     const displayName = this.hrDisplayName(record);
     return [
-      ...this.appointmentLetterLines(record, referenceNumber),
+      ...this.appointmentLetterLines(record, referenceNumber, documentDate),
       '',
       '',
       'ACKNOWLEDGEMENT',
@@ -3418,16 +3423,19 @@ export class AdminService {
     const trackedBuyerIds = new Set(
       stockists.flatMap((stockist) => (stockist.buyerId ? [stockist.buyerId] : [])),
     );
-    const trackedNames = new Set(
-      stockists.map((stockist) => AdminService.normalizedName(stockist.name)),
+    const trackedStockistByName = new Map(
+      stockists.map((stockist) => [AdminService.normalizedName(stockist.name), stockist]),
     );
     const eligibleStockistBuyers = stockistBuyers
       .filter((buyer) => {
         const profile = buyer.businessProfile;
+        const matchingTrackedStockist = profile
+          ? trackedStockistByName.get(AdminService.normalizedName(profile.businessName))
+          : undefined;
         return (
           profile &&
           !trackedBuyerIds.has(buyer.id) &&
-          !trackedNames.has(AdminService.normalizedName(profile.businessName))
+          (!matchingTrackedStockist || !matchingTrackedStockist.buyerId)
         );
       })
       .map((buyer) => {
@@ -3543,9 +3551,9 @@ export class AdminService {
         const primaryQuantity = primary.quantity;
         const primaryPaise = primary.paise;
         const secondaryQuantity = entry?.secondaryQuantity ?? 0;
-        const secondaryPaise = secondaryQuantity * Number(product.rateAPaise);
-        const closingQuantity = entry?.closingQuantity ?? 0;
-        const closingPaise = closingQuantity * Number(product.rateAPaise);
+        const secondaryPaise = Number(entry?.secondarySalesPaise ?? 0n);
+        const closingQuantity = 0;
+        const closingPaise = 0;
         return {
           productId: product.id,
           productName: product.name,
@@ -3556,8 +3564,8 @@ export class AdminService {
           secondaryPaise,
           closingQuantity,
           closingPaise,
-          balanceQuantity: primaryQuantity - secondaryQuantity - closingQuantity,
-          balancePaise: primaryPaise - secondaryPaise - closingPaise,
+          balanceQuantity: primaryQuantity - secondaryQuantity,
+          balancePaise: primaryPaise - secondaryPaise,
           notes: entry?.notes ?? null,
           updatedAt: entry?.updatedAt.toISOString() ?? null,
           updatedByName: entry?.updatedBy?.fullName ?? null,
@@ -3565,10 +3573,7 @@ export class AdminService {
       })
       .sort((a, b) => {
         const activityDelta =
-          b.primaryQuantity +
-          b.secondaryQuantity +
-          b.closingQuantity -
-          (a.primaryQuantity + a.secondaryQuantity + a.closingQuantity);
+          b.primaryPaise + b.secondaryPaise - (a.primaryPaise + a.secondaryPaise);
         return activityDelta !== 0 ? activityDelta : a.productName.localeCompare(b.productName);
       });
 
@@ -3651,14 +3656,16 @@ export class AdminService {
         stockistId: input.stockistId,
         productId: input.productId,
         periodMonth: periodMonthStart,
-        secondaryQuantity: input.secondaryQuantity,
-        closingQuantity: input.closingQuantity,
+        secondaryQuantity: 0,
+        closingQuantity: 0,
+        secondarySalesPaise: input.secondaryPaise,
         notes: notes && notes.length > 0 ? notes : null,
         updatedById: user.userId,
       },
       update: {
-        secondaryQuantity: input.secondaryQuantity,
-        closingQuantity: input.closingQuantity,
+        secondaryQuantity: 0,
+        closingQuantity: 0,
+        secondarySalesPaise: input.secondaryPaise,
         notes: notes && notes.length > 0 ? notes : null,
         updatedById: user.userId,
       },
@@ -3820,7 +3827,7 @@ export class AdminService {
           stockistId: true,
           secondaryQuantity: true,
           closingQuantity: true,
-          product: { select: { rateAPaise: true } },
+          secondarySalesPaise: true,
         },
       }),
     ]);
@@ -3857,9 +3864,7 @@ export class AdminService {
       const totals = totalsByStockist.get(entry.stockistId);
       if (totals) {
         totals.secondaryQuantity += entry.secondaryQuantity;
-        totals.secondaryPaise += entry.secondaryQuantity * Number(entry.product.rateAPaise);
-        totals.closingQuantity += entry.closingQuantity;
-        totals.closingPaise += entry.closingQuantity * Number(entry.product.rateAPaise);
+        totals.secondaryPaise += Number(entry.secondarySalesPaise);
       }
     }
 
@@ -3875,9 +3880,8 @@ export class AdminService {
           balanceQuantity: 0,
           balancePaise: 0,
         };
-        const balanceQuantity =
-          totals.primaryQuantity - totals.secondaryQuantity - totals.closingQuantity;
-        const balancePaise = totals.primaryPaise - totals.secondaryPaise - totals.closingPaise;
+        const balanceQuantity = totals.primaryQuantity - totals.secondaryQuantity;
+        const balancePaise = totals.primaryPaise - totals.secondaryPaise;
         return {
           stockistId: stockist.id,
           stockistName: stockist.name,
@@ -3894,10 +3898,7 @@ export class AdminService {
       })
       .sort((a, b) => {
         const activityDelta =
-          b.primaryQuantity +
-          b.secondaryQuantity +
-          b.closingQuantity -
-          (a.primaryQuantity + a.secondaryQuantity + a.closingQuantity);
+          b.primaryPaise + b.secondaryPaise - (a.primaryPaise + a.secondaryPaise);
         return activityDelta !== 0 ? activityDelta : a.stockistName.localeCompare(b.stockistName);
       });
   }

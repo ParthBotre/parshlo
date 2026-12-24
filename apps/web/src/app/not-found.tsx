@@ -11,7 +11,7 @@ export default function NotFound(): JSX.Element {
         The link you followed may be broken, or the page may have been moved.
       </p>
       <Button asChild className="mt-8">
-        <Link href="/">Back to home</Link>
+        <Link href="/home">Back to home</Link>
       </Button>
     </div>
   );

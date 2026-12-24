@@ -26,6 +26,7 @@ const Schema = z.object({
   S3_BUCKET_INVOICES: z.string().default('parshlo-invoices-dev'),
   INVOICE_GENERATION_ENABLED: BooleanFlag,
   WORKER_CONCURRENCY_EMAIL: z.coerce.number().int().min(1).default(10),
+  RESEND_DAILY_LIMIT: z.coerce.number().int().min(1).default(100),
   WORKER_CONCURRENCY_INVOICE: z.coerce.number().int().min(1).default(4),
   WORKER_CONCURRENCY_KYC: z.coerce.number().int().min(1).default(4),
 });

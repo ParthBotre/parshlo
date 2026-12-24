@@ -25,28 +25,55 @@ const EXTS = ['webp', 'jpg', 'png'] as const;
 export interface ProductImageProps {
   slug: string;
   alt: string;
+  /** Optional array of image URLs (e.g. from Cloudflare R2 uploads or product.imageUrls). */
+  imageUrls?: string[] | null;
+  /** Optional direct src URL. */
+  src?: string | null;
   /** Tailwind classes applied to the rendered <img> AND the fallback box. */
   className?: string;
   /** Tailwind classes for the fallback Pill icon (size, color). */
   iconClassName?: string;
+  /** Load above-the-fold product imagery immediately. */
+  priority?: boolean;
 }
 
 export function ProductImage({
   slug,
   alt,
+  imageUrls,
+  src,
   className,
   iconClassName,
+  priority = false,
 }: ProductImageProps): JSX.Element {
   const candidates = useMemo(() => {
+    const list: string[] = [];
+    if (src) list.push(src);
+    if (imageUrls && imageUrls.length > 0) {
+      for (const url of imageUrls) {
+        if (!url) continue;
+        // Public API responses can name the staging website, which may be
+        // access-protected. The image proxy exists on the current site too.
+        const normalized = url
+          .replace(/^https?:\/\/[^/]+(?=\/api\/product-images\/)/, '')
+          .replace(/^http:\/\/localhost(:\d+)?(?=\/)/, '');
+        list.push(normalized);
+      }
+    }
     const uploadedFile = PRODUCT_IMAGE_FILE_BY_SLUG[slug];
-    const conventionFiles = EXTS.map((ext) => `${slug}.${ext}`);
-    return uploadedFile ? [uploadedFile, ...conventionFiles] : conventionFiles;
-  }, [slug]);
+    if (uploadedFile) {
+      list.push(`/product-images/${uploadedFile}`);
+    }
+    for (const ext of EXTS) {
+      list.push(`/product-images/${slug}.${ext}`);
+    }
+    return list;
+  }, [slug, src, imageUrls]);
   const [imageIdx, setImageIdx] = useState(0);
 
   useEffect(() => {
     setImageIdx(0);
-  }, [slug]);
+  }, [slug, src, imageUrls]);
 
   if (imageIdx >= candidates.length) {
     return (
@@ -66,14 +93,15 @@ export function ProductImage({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`/product-images/${candidates[imageIdx]}`}
+      src={candidates[imageIdx]}
       alt={alt}
       // `object-contain` shows the full product (no cropping). White letterbox
       // bands keep the pharma photo on a clean clinical background regardless of
       // the image's own aspect ratio.
       className={cn('h-full w-full bg-white object-contain p-2', className)}
       onError={() => setImageIdx((i) => i + 1)}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
       decoding="async"
     />
   );
