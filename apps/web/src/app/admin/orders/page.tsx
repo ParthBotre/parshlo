@@ -1,10 +1,13 @@
 import { type OrderStatus } from '@parshlo/types';
+import { ShoppingCart } from 'lucide-react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { type z } from 'zod';
 
+import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { CourierTrackingCell } from '@/components/admin/courier-tracking-cell';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { listAllOrders } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
@@ -107,6 +110,15 @@ function rateTierLabel(tier: AdminOrder['rateTierSummary']): string {
   return 'Mixed';
 }
 
+function statusBadgeVariant(status: string): 'success' | 'warning' | 'destructive' | 'secondary' {
+  if (status === 'APPROVED' || status === 'DISPATCHED') return 'success';
+  if (status === 'CANCELLED' || status === 'REJECTED') return 'destructive';
+  if (status === 'RECEIVED' || status === 'UNDER_REVIEW' || status === 'PREPARING') {
+    return 'warning';
+  }
+  return 'secondary';
+}
+
 export default async function AdminOrdersPage({ searchParams }: PageProps): Promise<JSX.Element> {
   const { status, month: rawMonth, year: rawYear } = await searchParams;
   const current = currentBusinessMonth();
@@ -140,25 +152,34 @@ export default async function AdminOrdersPage({ searchParams }: PageProps): Prom
   const selectedPeriodLabel = `${monthLabel(selectedMonth)} ${selectedYear}`;
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-6 overflow-hidden">
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Orders</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Operations view across every buyer. Click an order to drill in.
-        </p>
-      </div>
+    <div className="w-full min-w-0 max-w-full space-y-6">
+      <AdminPageHeader
+        eyebrow="Sales & Orders"
+        title="Orders"
+        description="Operations ledger across every buyer. Select an order number to review or update dispatch."
+        actions={
+          <Button asChild size="sm">
+            <Link href="/admin/place-order">
+              <ShoppingCart className="me-1.5 h-4 w-4" />
+              Place order
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="flex max-w-full flex-wrap gap-2 overflow-x-auto">
+      {/* Status filter pills */}
+      <div className="flex max-w-full flex-wrap gap-2">
         {STATUS_FILTERS.map((f) => {
           const active = status === f.value || (status === undefined && f.value === undefined);
           return (
             <Link
               key={f.label}
               href={ordersHref(f.value, selectedMonth, selectedYear)}
-              className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              aria-current={active ? 'page' : undefined}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                 active
                   ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border hover:bg-accent'
+                  : 'border-border/70 bg-card/50 text-muted-foreground hover:bg-accent hover:text-foreground'
               }`}
             >
               {f.label}
@@ -173,23 +194,26 @@ export default async function AdminOrdersPage({ searchParams }: PageProps): Prom
             <p className="text-muted-foreground p-10 text-center text-sm">No orders match.</p>
           ) : (
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-                <div>
+              <div className="border-border/60 flex flex-wrap items-end justify-between gap-4 border-b p-5">
+                <div className="space-y-0.5">
                   <h2 className="font-display text-base font-semibold tracking-tight">
-                    Order Ledger
+                    {selectedPeriodLabel}
                   </h2>
-                  <p className="text-muted-foreground text-xs">
-                    {selectedOrders.length} orders in {selectedPeriodLabel}
+                  <p className="text-muted-foreground text-xs tabular-nums">
+                    {selectedOrders.length} {selectedOrders.length === 1 ? 'order' : 'orders'} ·{' '}
+                    <span className="text-foreground font-mono font-semibold">
+                      {formatINR(selectedTotalPaise)}
+                    </span>
                   </p>
                 </div>
                 <form className="flex flex-wrap items-end gap-2" action="/admin/orders">
                   {status ? <input type="hidden" name="status" value={status} /> : null}
-                  <label className="grid gap-1 text-xs font-medium">
+                  <label className="text-muted-foreground grid gap-1 text-[11px] font-semibold uppercase tracking-wider">
                     Month
                     <select
                       name="month"
                       defaultValue={selectedMonth}
-                      className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                      className="border-input bg-background text-foreground h-9 rounded-lg border px-3 text-sm font-normal normal-case tracking-normal"
                     >
                       {MONTH_OPTIONS.map(([month, label]) => (
                         <option key={month} value={month}>
@@ -198,12 +222,12 @@ export default async function AdminOrdersPage({ searchParams }: PageProps): Prom
                       ))}
                     </select>
                   </label>
-                  <label className="grid gap-1 text-xs font-medium">
+                  <label className="text-muted-foreground grid gap-1 text-[11px] font-semibold uppercase tracking-wider">
                     Year
                     <select
                       name="year"
                       defaultValue={selectedYear}
-                      className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                      className="border-input bg-background text-foreground h-9 rounded-lg border px-3 text-sm font-normal normal-case tracking-normal"
                     >
                       {yearOptions.map((year) => (
                         <option key={year} value={year}>
@@ -212,100 +236,80 @@ export default async function AdminOrdersPage({ searchParams }: PageProps): Prom
                       ))}
                     </select>
                   </label>
-                  <button
-                    type="submit"
-                    className="border-input bg-background hover:bg-accent h-9 rounded-md border px-3 text-sm font-semibold"
-                  >
+                  <Button type="submit" variant="outline" size="sm" className="h-9">
                     Apply
-                  </button>
+                  </Button>
                 </form>
               </div>
 
-              <div className="min-w-0 divide-y">
-                <div>
-                  <div className="bg-secondary/20 flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                    <div>
-                      <h3 className="text-sm font-semibold">{selectedPeriodLabel}</h3>
-                      <p className="text-muted-foreground text-xs">
-                        {selectedOrders.length} orders
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-muted-foreground text-[11px] uppercase tracking-wider">
-                        Month total
-                      </p>
-                      <p className="font-mono text-sm font-semibold">
-                        {formatINR(selectedTotalPaise)}
-                      </p>
-                    </div>
-                  </div>
-                  {selectedOrders.length === 0 ? (
-                    <p className="text-muted-foreground p-8 text-center text-sm">
-                      No orders for {selectedPeriodLabel}.
-                    </p>
-                  ) : (
-                    <div className="w-full max-w-full overflow-x-auto">
-                      <table className="w-full min-w-[1040px] text-sm">
-                        <thead className="text-muted-foreground text-left text-xs uppercase tracking-wider">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3">Order #</th>
-                            <th className="whitespace-nowrap px-4 py-3">Buyer</th>
-                            <th className="whitespace-nowrap px-4 py-3">GSTIN</th>
-                            <th className="whitespace-nowrap px-4 py-3">Status</th>
-                            <th className="whitespace-nowrap px-4 py-3">Rate</th>
-                            <th className="whitespace-nowrap px-4 py-3">Placed</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right">Total</th>
-                            <th className="whitespace-nowrap px-4 py-3">Shipment</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {selectedOrders.map((o) => (
-                            <tr key={o.id} className="hover:bg-accent/40 border-t">
-                              <td className="whitespace-nowrap px-4 py-3">
-                                <Link
-                                  href={`/admin/orders/${o.id}`}
-                                  className="font-medium hover:underline"
-                                >
-                                  {o.orderNumber}
-                                </Link>
-                              </td>
-                              <td className="max-w-[260px] px-4 py-3">
-                                <p className="break-words font-medium">{o.buyerBusinessName}</p>
-                              </td>
-                              <td className="text-muted-foreground whitespace-nowrap px-4 py-3 font-mono text-xs">
-                                {o.buyerGstin}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3">
-                                <Badge variant="secondary">
-                                  {orderStatusLabel(o.status as OrderStatusType)}
-                                </Badge>
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold">
-                                {rateTierLabel(o.rateTierSummary)}
-                              </td>
-                              <td className="text-muted-foreground whitespace-nowrap px-4 py-3">
-                                {formatDateKeyDisplay(calendarDateKey(new Date(o.placedAt)))}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right font-mono">
-                                {formatINR(o.totalPaise)}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3">
-                                <CourierTrackingCell
-                                  courierService={o.courierService ?? null}
-                                  courierPartnerName={o.courierPartnerName ?? null}
-                                  courierPartnerWebsiteUrl={o.courierPartnerWebsiteUrl ?? null}
-                                  courierDocketNumber={o.courierDocketNumber ?? null}
-                                  courierTrackingUpdatedAt={o.courierTrackingUpdatedAt ?? null}
-                                />
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+              {selectedOrders.length === 0 ? (
+                <p className="text-muted-foreground p-10 text-center text-sm">
+                  No orders for {selectedPeriodLabel}.
+                </p>
+              ) : (
+                <div className="w-full max-w-full overflow-x-auto">
+                  <table className="w-full min-w-[1040px] text-sm">
+                    <thead className="bg-secondary/40 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                      <tr>
+                        <th className="whitespace-nowrap px-5 py-3 text-start">Order #</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-start">Buyer</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-start">GSTIN</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-start">Status</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-start">Rate</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-start">Placed</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-end">Total</th>
+                        <th className="whitespace-nowrap px-5 py-3 text-start">Shipment</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-border/50 divide-y">
+                      {selectedOrders.map((o) => (
+                        <tr
+                          key={o.id}
+                          className="hover:bg-accent/35 transition-colors duration-150"
+                        >
+                          <td className="whitespace-nowrap px-5 py-3.5">
+                            <Link
+                              href={`/admin/orders/${o.id}`}
+                              className="text-primary font-mono text-xs font-semibold hover:underline"
+                            >
+                              {o.orderNumber}
+                            </Link>
+                          </td>
+                          <td className="max-w-[260px] px-4 py-3.5">
+                            <p className="break-words font-medium">{o.buyerBusinessName}</p>
+                          </td>
+                          <td className="text-muted-foreground whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                            {o.buyerGstin}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <Badge variant={statusBadgeVariant(o.status)}>
+                              {orderStatusLabel(o.status as OrderStatusType)}
+                            </Badge>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-xs font-semibold">
+                            {rateTierLabel(o.rateTierSummary)}
+                          </td>
+                          <td className="text-muted-foreground whitespace-nowrap px-4 py-3.5 text-xs tabular-nums">
+                            {formatDateKeyDisplay(calendarDateKey(new Date(o.placedAt)))}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-end font-mono font-medium tabular-nums">
+                            {formatINR(o.totalPaise)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5">
+                            <CourierTrackingCell
+                              courierService={o.courierService ?? null}
+                              courierPartnerName={o.courierPartnerName ?? null}
+                              courierPartnerWebsiteUrl={o.courierPartnerWebsiteUrl ?? null}
+                              courierDocketNumber={o.courierDocketNumber ?? null}
+                              courierTrackingUpdatedAt={o.courierTrackingUpdatedAt ?? null}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </CardContent>

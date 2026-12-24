@@ -2,7 +2,9 @@ import { LogOut } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
 import { DashboardNav, type NavItem } from '@/components/dashboard/dashboard-nav';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { buildAdminNavSections, primaryRoleLabel, userInitials } from '@/lib/admin-nav';
 import { getSession } from '@/lib/auth/session';
 
 const NAV: readonly NavItem[] = [
@@ -16,36 +18,6 @@ const NAV: readonly NavItem[] = [
 
 const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'SALES_MANAGER']);
 
-function staffNav(roles: string[]): NavItem[] {
-  const isSuperAdmin = roles.includes('SUPER_ADMIN');
-  const canManageProducts = roles.some((role) => role === 'ADMIN' || role === 'SUPER_ADMIN');
-  const items: NavItem[] = [
-    { href: '/admin', label: 'Analytics', icon: 'dashboard' },
-    { href: '/admin/kyc', label: 'KYC Queue', icon: 'kyc' },
-    { href: '/admin/orders', label: 'Orders', icon: 'orders' },
-    { href: '/admin/place-order', label: 'Place order', icon: 'place-order' },
-    { href: '/dashboard/reports', label: 'Work Reports', icon: 'reports' },
-    { href: '/dashboard/salary-slips', label: 'Salary Slips', icon: 'salary' },
-    { href: '/dashboard/expenses', label: 'My Expenses', icon: 'expenses' },
-    { href: '/admin/buyers', label: 'Buyers', icon: 'buyers' },
-  ];
-  if (canManageProducts) {
-    items.push({ href: '/admin/products', label: 'Products', icon: 'products' });
-  }
-  if (isSuperAdmin) {
-    items.push(
-      { href: '/admin/employees', label: 'Employee Permissions', icon: 'employees' },
-      { href: '/admin/hr', label: 'HR', icon: 'hr' },
-      { href: '/admin/expenses', label: 'Expenses', icon: 'expenses' },
-    );
-  }
-  items.push(
-    { href: '/admin/holidays', label: 'Holidays', icon: 'holidays' },
-    { href: '/admin/finance/logistics', label: 'Logistics', icon: 'logistics' },
-  );
-  return items;
-}
-
 export default async function DashboardLayout({
   children,
 }: {
@@ -56,38 +28,56 @@ export default async function DashboardLayout({
     redirect('/auth/sign-in?next=/dashboard');
   }
   const isStaff = session.user.roles.some((role) => STAFF_ROLES.has(role));
-  const nav = isStaff ? staffNav(session.user.roles) : NAV;
+  const staffSections = isStaff ? buildAdminNavSections(session.user.roles) : undefined;
+  const initials = userInitials(session.user.fullName, session.user.email);
 
   return (
-    <div className="container px-4 py-6 sm:px-6 md:py-12">
-      <div className="grid gap-8 md:grid-cols-[220px_1fr]">
-        <aside className="md:sticky md:top-24 md:max-h-[calc(100vh-7rem)] md:self-start md:overflow-y-auto md:pr-1">
-          <div
-            className={
-              isStaff
-                ? 'bg-primary/5 mb-4 rounded-lg border p-3'
-                : 'bg-secondary/40 mb-4 rounded-lg border p-3'
-            }
-          >
-            <p
-              className={
-                isStaff
-                  ? 'text-primary text-xs uppercase tracking-wider'
-                  : 'text-muted-foreground text-xs uppercase tracking-wider'
-              }
-            >
-              {isStaff ? 'Admin Console' : 'Signed in as'}
-            </p>
-            <p className="mt-1 truncate text-sm font-medium">{session.user.fullName}</p>
-            <p className="text-muted-foreground truncate text-xs">{session.user.email}</p>
+    <div className="container px-4 py-6 sm:px-6 md:py-10">
+      <div className="grid gap-6 md:grid-cols-[248px_minmax(0,1fr)] md:gap-8">
+        <aside className="md:sticky md:top-24 md:flex md:max-h-[calc(100dvh-7rem)] md:flex-col md:self-start md:overflow-y-auto md:overscroll-contain md:pe-2">
+          <div className="border-border/60 bg-card/70 mb-5 rounded-2xl border p-3.5 shadow-[0_1px_0_0_hsl(0_0%_100%/0.04)_inset]">
+            <div className="flex items-center gap-3">
+              <div className="bg-primary/15 text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-semibold tracking-wide">
+                {initials}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold leading-tight">
+                  {session.user.fullName}
+                </p>
+                <p className="text-muted-foreground mt-0.5 truncate text-xs">
+                  {session.user.email}
+                </p>
+              </div>
+            </div>
+            <div className="border-border/50 mt-3 flex items-center justify-between gap-2 border-t pt-2.5">
+              <span className="text-muted-foreground text-[11px] font-medium uppercase tracking-wider">
+                {isStaff ? 'Admin Console' : 'Member Portal'}
+              </span>
+              {isStaff ? (
+                <Badge variant="secondary" className="px-2 py-0.5 text-[10px] font-semibold">
+                  {primaryRoleLabel(session.user.roles)}
+                </Badge>
+              ) : null}
+            </div>
           </div>
-          <DashboardNav items={nav} />
-          <Button asChild variant="outline" className="mt-4 w-full justify-start">
-            <a href="/api/auth/logout">
-              <LogOut className="mr-2 h-4 w-4" />
-              Sign out
-            </a>
-          </Button>
+
+          <div className="flex-1">
+            <DashboardNav sections={staffSections} items={isStaff ? undefined : NAV} />
+          </div>
+
+          <div className="border-border/50 mt-6 border-t pt-4">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="text-muted-foreground hover:text-foreground w-full justify-start"
+            >
+              <a href="/api/auth/logout">
+                <LogOut className="me-2 h-4 w-4" />
+                Sign out
+              </a>
+            </Button>
+          </div>
         </aside>
         <div className="min-w-0">{children}</div>
       </div>
