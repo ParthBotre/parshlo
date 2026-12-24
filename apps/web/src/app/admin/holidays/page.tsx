@@ -1,5 +1,6 @@
 import { type Metadata } from 'next';
 
+import { AdminNotice, AdminPageHeader } from '@/components/admin/admin-ui';
 import { HolidayManagement } from '@/components/admin/holiday-management';
 import { getLeaveDashboard } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
@@ -29,17 +30,16 @@ export default async function HolidaysPage(): Promise<JSX.Element> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Holidays</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Apply for PTO, review approvals, and maintain the company holiday calendar.
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Team & HR"
+        title="Holidays"
+        description="Apply for leave, review approvals, and maintain the company holiday calendar."
+      />
 
       {error ? (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border p-4 text-sm">
+        <AdminNotice tone="error" title="Could not load holidays">
           {error}
-        </div>
+        </AdminNotice>
       ) : dashboard ? (
         <HolidayManagement dashboard={dashboard} />
       ) : null}

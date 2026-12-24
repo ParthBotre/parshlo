@@ -107,7 +107,7 @@ export function DashboardNav({
         className={cn(
           'group relative inline-flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
           active
-            ? 'bg-primary/12 text-primary'
+            ? 'bg-primary/12 text-primary ring-primary/20 ring-1'
             : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground',
         )}
       >

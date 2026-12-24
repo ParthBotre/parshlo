@@ -1,8 +1,10 @@
+import { IndianRupee, Plus, ScrollText, Users } from 'lucide-react';
 import { type Metadata } from 'next';
 
 import { AdminBuyerCreateForm } from '@/components/admin/admin-buyer-create-form';
+import { AdminPageHeader, AdminStatCard } from '@/components/admin/admin-ui';
 import { BuyerDirectory } from '@/components/admin/buyer-directory';
-import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { listAllBuyers } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
 import { getSession } from '@/lib/auth/session';
@@ -30,7 +32,6 @@ export default async function BuyersPage(): Promise<JSX.Element> {
     (role) => role === 'ADMIN' || role === 'SUPER_ADMIN',
   );
   const totalOrders = buyers.reduce((sum, buyer) => sum + buyer.orderSummary.totalOrders, 0);
-  // const totalRevenuePaise = buyers.reduce((sum, buyer) => sum + buyer.orderSummary.totalPaise, 0);
   const monthOrders = buyers.reduce((sum, buyer) => sum + buyer.orderSummary.currentMonthOrders, 0);
   const monthRevenuePaise = buyers.reduce(
     (sum, buyer) => sum + buyer.orderSummary.currentMonthPaise,
@@ -39,53 +40,59 @@ export default async function BuyersPage(): Promise<JSX.Element> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Buyers</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Register verified buyer accounts and manage approved B2B customers.
-        </p>
+      <AdminPageHeader
+        eyebrow="Catalog & Buyers"
+        title="Buyers"
+        description="Register verified buyer accounts and manage approved B2B customers."
+        badge={
+          <Badge variant="secondary" className="tabular-nums">
+            {buyers.length} accounts
+          </Badge>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <AdminStatCard
+          icon={Users}
+          label="Approved buyers"
+          value={buyers.length}
+          hint="Active B2B accounts"
+        />
+        <AdminStatCard
+          icon={ScrollText}
+          label="Lifetime orders"
+          value={totalOrders}
+          hint="Across all buyers"
+          tone="neutral"
+        />
+        <AdminStatCard
+          icon={IndianRupee}
+          label="This month"
+          value={formatINR(monthRevenuePaise)}
+          hint={`${monthOrders} ${monthOrders === 1 ? 'order' : 'orders'} placed`}
+        />
       </div>
-      {canCreateBuyer && (
-        <details className="group">
-          <summary className="inline-flex cursor-pointer list-none">
-            <span className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm font-medium">
-              Add Buyer
+
+      {canCreateBuyer ? (
+        <details className="border-border/60 bg-card/55 group rounded-2xl border p-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+            <div>
+              <p className="font-display text-sm font-semibold">Add a new buyer</p>
+              <p className="text-muted-foreground text-xs">
+                Create and verify a B2B account directly without waiting for self-registration.
+              </p>
+            </div>
+            <span className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add buyer
             </span>
           </summary>
-          <div className="mt-4">
+          <div className="border-border/50 mt-4 border-t pt-4">
             <AdminBuyerCreateForm />
           </div>
         </details>
-      )}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">Buyers</p>
-            <p className="mt-1 font-mono text-2xl font-semibold">{buyers.length}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">Lifetime Orders</p>
-            <p className="mt-1 font-mono text-2xl font-semibold">{totalOrders}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          {/* <CardContent className="p-4">
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">
-              Lifetime Revenue
-            </p>
-            <p className="mt-1 font-mono text-2xl font-semibold">{formatINR(totalRevenuePaise)}</p>
-          </CardContent> */}
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">This Month</p>
-            <p className="mt-1 font-mono text-2xl font-semibold">{formatINR(monthRevenuePaise)}</p>
-            <p className="text-muted-foreground text-xs">{monthOrders} orders</p>
-          </CardContent>
-        </Card>
-      </div>
+      ) : null}
+
       <BuyerDirectory buyers={buyers} />
     </div>
   );

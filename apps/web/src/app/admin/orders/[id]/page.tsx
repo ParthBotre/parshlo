@@ -6,6 +6,7 @@ import { notFound, redirect } from 'next/navigation';
 import { type z } from 'zod';
 
 // import { CourierReceiptUpload } from '@/components/admin/courier-receipt-upload';
+import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { CourierTrackingForm } from '@/components/admin/courier-tracking-form';
 import { OrderDeleteButton } from '@/components/admin/order-delete-button';
 import { OrderEditForm } from '@/components/admin/order-edit-form';
@@ -111,32 +112,27 @@ export default async function AdminOrderDetailPage({ params }: PageProps): Promi
 
   return (
     <div className="space-y-6">
-      <Link
-        href="/admin/orders"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="h-4 w-4" /> All orders
-      </Link>
-
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
-            {order.orderNumber}
-          </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Placed {formatDateTimeIst(order.placedAt)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm">
-            <a href={`/api/admin/orders/${order.id}/csv`}>
-              <Download className="h-4 w-4" /> CSV
-            </a>
-          </Button>
-          {canDeleteOrder ? <OrderDeleteButton orderId={order.id} /> : null}
+      <AdminPageHeader
+        eyebrow="Sales & Orders"
+        title={order.orderNumber}
+        description={`Placed ${formatDateTimeIst(order.placedAt)}`}
+        backHref="/admin/orders"
+        backLabel="All orders"
+        badge={
           <Badge variant={statusBadgeVariant(order.status)}>{orderStatusLabel(order.status)}</Badge>
-        </div>
-      </div>
+        }
+        actions={
+          <>
+            <Button asChild variant="outline" size="sm">
+              <a href={`/api/admin/orders/${order.id}/csv`}>
+                <Download className="me-1.5 h-4 w-4" aria-hidden="true" />
+                CSV
+              </a>
+            </Button>
+            {canDeleteOrder ? <OrderDeleteButton orderId={order.id} /> : null}
+          </>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

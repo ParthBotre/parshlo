@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 
 import LogisticsPageClient from './logistics-client';
 
+import { AdminNotice, AdminPageHeader } from '@/components/admin/admin-ui';
 import {
   listCourierPartners,
   listLogisticsConsignments,
@@ -33,13 +34,20 @@ export default async function LogisticsPage(): Promise<JSX.Element> {
     ]);
 
     return (
-      <LogisticsPageClient
-        accessToken={session.accessToken}
-        couriers={couriers}
-        consignments={consignments}
-        statements={statements}
-        canManageLogistics={canManageLogistics}
-      />
+      <div className="space-y-6">
+        <AdminPageHeader
+          eyebrow="Finance & Ops"
+          title="Logistics"
+          description="Track courier partners, consignments, dockets, and monthly statement reconciliation."
+        />
+        <LogisticsPageClient
+          accessToken={session.accessToken}
+          couriers={couriers}
+          consignments={consignments}
+          statements={statements}
+          canManageLogistics={canManageLogistics}
+        />
+      </div>
     );
   } catch (err) {
     const msg =
@@ -47,13 +55,15 @@ export default async function LogisticsPage(): Promise<JSX.Element> {
         ? (err.problem.detail ?? err.message)
         : 'Could not load logistics data.';
     return (
-      <div className="space-y-4">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">
-          Logistics Reconciliation
-        </h1>
-        <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-3 text-sm">
+      <div className="space-y-6">
+        <AdminPageHeader
+          eyebrow="Finance & Ops"
+          title="Logistics"
+          description="Track courier partners, consignments, dockets, and monthly statement reconciliation."
+        />
+        <AdminNotice tone="error" title="Could not load logistics data">
           {msg}
-        </div>
+        </AdminNotice>
       </div>
     );
   }

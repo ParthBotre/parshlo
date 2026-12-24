@@ -1,10 +1,10 @@
 import { type OrderStatus } from '@parshlo/types';
-import { ShoppingCart } from 'lucide-react';
+import { IndianRupee, ScrollText, ShoppingCart } from 'lucide-react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { type z } from 'zod';
 
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { AdminEmptyState, AdminPageHeader, AdminStatCard } from '@/components/admin/admin-ui';
 import { CourierTrackingCell } from '@/components/admin/courier-tracking-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -167,6 +167,30 @@ export default async function AdminOrdersPage({ searchParams }: PageProps): Prom
         }
       />
 
+      {/* Compact period KPI strip */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <AdminStatCard
+          icon={ScrollText}
+          label={`Orders · ${selectedPeriodLabel}`}
+          value={selectedOrders.length}
+          hint={status ? `Filtered by ${status.replace(/_/g, ' ').toLowerCase()}` : 'All statuses'}
+          tone="neutral"
+        />
+        <AdminStatCard
+          icon={IndianRupee}
+          label="Period total"
+          value={formatINR(selectedTotalPaise)}
+          hint={selectedPeriodLabel}
+        />
+        <AdminStatCard
+          icon={ScrollText}
+          label="Total loaded"
+          value={orders.length}
+          hint="Across selected status"
+          tone="neutral"
+        />
+      </div>
+
       {/* Status filter pills */}
       <div className="flex max-w-full flex-wrap gap-2">
         {STATUS_FILTERS.map((f) => {
@@ -191,7 +215,11 @@ export default async function AdminOrdersPage({ searchParams }: PageProps): Prom
       <Card className="min-w-0 overflow-hidden">
         <CardContent className="p-0">
           {orders.length === 0 ? (
-            <p className="text-muted-foreground p-10 text-center text-sm">No orders match.</p>
+            <AdminEmptyState
+              icon={ScrollText}
+              title="No matching orders"
+              description="Try another status filter or month to view order history."
+            />
           ) : (
             <div>
               <div className="border-border/60 flex flex-wrap items-end justify-between gap-4 border-b p-5">

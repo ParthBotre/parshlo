@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  ArrowUpRight,
   BadgeCheck,
   BarChart3,
   IndianRupee,
@@ -13,7 +12,7 @@ import {
 import { type Metadata } from 'next';
 import Link from 'next/link';
 
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { AdminEmptyState, AdminPageHeader, AdminStatCard } from '@/components/admin/admin-ui';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -62,7 +61,7 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
   const pendingCount = summary?.pendingKyc ?? 0;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <AdminPageHeader
         eyebrow="Overview"
         title="Analytics"
@@ -71,13 +70,13 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
           <>
             <Button asChild variant="outline" size="sm">
               <Link href="/admin/orders">
-                <ScrollText className="me-1.5 h-4 w-4" />
+                <ScrollText className="me-1.5 h-4 w-4" aria-hidden="true" />
                 View orders
               </Link>
             </Button>
             <Button asChild size="sm">
               <Link href="/admin/place-order">
-                <ShoppingCart className="me-1.5 h-4 w-4" />
+                <ShoppingCart className="me-1.5 h-4 w-4" aria-hidden="true" />
                 Place order
               </Link>
             </Button>
@@ -85,48 +84,45 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
         }
       />
 
-      {/* Primary KPI row */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
+        <AdminStatCard
           icon={BadgeCheck}
           label="Pending KYC"
           value={pendingCount}
           hint={pendingCount > 0 ? 'Needs review' : 'All clear'}
           href="/admin/kyc"
-          accent={pendingCount > 0 ? 'warning' : undefined}
+          tone={pendingCount > 0 ? 'warning' : 'primary'}
         />
-        <Stat
+        <AdminStatCard
           icon={Users}
           label="Approved buyers"
           value={summary?.approvedBuyers ?? 0}
           hint="Active accounts"
           href="/admin/buyers"
         />
-        <Stat
+        <AdminStatCard
           icon={ScrollText}
           label="Orders this month"
           value={summary?.ordersThisMonth ?? 0}
           hint="Open order ledger"
           href="/admin/orders"
         />
-        <Stat
+        <AdminStatCard
           icon={IndianRupee}
           label="Gross this month"
           value={formatINR(summary?.grossThisMonthPaise ?? 0)}
           hint="View breakdown"
           href="/admin/analytics/gross"
-          accent="primary"
         />
       </div>
 
-      {/* Main executive split: City-wise sales + Pending KYC queue */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <Card className="min-w-0 overflow-hidden">
           <CardContent className="p-0">
             <div className="flex flex-wrap items-center justify-between gap-3 p-5">
               <div className="flex items-center gap-3">
-                <div className="bg-primary/12 text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-                  <MapPin className="h-5 w-5" />
+                <div className="bg-primary/12 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+                  <MapPin className="h-[18px] w-[18px]" aria-hidden="true" />
                 </div>
                 <div>
                   <h2 className="font-display text-base font-semibold tracking-tight">
@@ -143,20 +139,22 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
                 className="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
               >
                 Full analytics
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
             {cityRows.length === 0 ? (
-              <div className="border-border/60 border-t px-6 py-10 text-center">
-                <MapPin className="text-muted-foreground/50 mx-auto h-8 w-8" />
-                <p className="text-muted-foreground mt-2 text-sm">
-                  No city sales recorded this month yet.
-                </p>
+              <div className="border-border/60 border-t">
+                <AdminEmptyState
+                  compact
+                  icon={MapPin}
+                  title="No city sales yet"
+                  description="Completed orders for this month will appear grouped by city."
+                />
               </div>
             ) : (
               <div className="border-border/60 overflow-x-auto border-t">
                 <table className="w-full min-w-[500px] text-sm">
-                  <thead className="bg-secondary/40 text-muted-foreground text-start text-[11px] font-semibold uppercase tracking-wider">
+                  <thead className="bg-secondary/40 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
                     <tr>
                       <th className="px-5 py-3 text-start">City</th>
                       <th className="px-4 py-3 text-end">Orders</th>
@@ -211,8 +209,8 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
           <CardContent className="p-0">
             <div className="flex flex-wrap items-center justify-between gap-3 p-5">
               <div className="flex items-center gap-3">
-                <div className="bg-amber-500/12 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-amber-600 dark:text-amber-300">
-                  <BadgeCheck className="h-5 w-5" />
+                <div className="bg-amber-500/12 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-amber-600 dark:text-amber-300">
+                  <BadgeCheck className="h-[18px] w-[18px]" aria-hidden="true" />
                 </div>
                 <div>
                   <h2 className="font-display text-base font-semibold tracking-tight">
@@ -229,16 +227,17 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
                 className="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
               >
                 Open queue
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
             {pending.length === 0 ? (
-              <div className="border-border/60 border-t px-6 py-10 text-center">
-                <BadgeCheck className="text-primary/50 mx-auto h-8 w-8" />
-                <p className="mt-2 text-sm font-medium">Queue is all clear</p>
-                <p className="text-muted-foreground mt-0.5 text-xs">
-                  New buyer KYC submissions will appear here.
-                </p>
+              <div className="border-border/60 border-t">
+                <AdminEmptyState
+                  compact
+                  icon={BadgeCheck}
+                  title="Queue is all clear"
+                  description="New buyer KYC submissions will appear here."
+                />
               </div>
             ) : (
               <div className="border-border/60 overflow-x-auto border-t">
@@ -279,16 +278,13 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
         </Card>
       </div>
 
-      {/* Quick workspace shortcuts */}
       <section aria-labelledby="quick-access-heading" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2
-            id="quick-access-heading"
-            className="text-muted-foreground text-xs font-semibold uppercase tracking-wider"
-          >
-            Operations Hub
-          </h2>
-        </div>
+        <h2
+          id="quick-access-heading"
+          className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.14em]"
+        >
+          Operations Hub
+        </h2>
         <div className="grid gap-4 md:grid-cols-3">
           <ShortcutCard
             icon={BarChart3}
@@ -314,53 +310,6 @@ export default async function AdminAnalyticsPage(): Promise<JSX.Element> {
   );
 }
 
-function Stat({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  href,
-  accent,
-}: {
-  icon: typeof BadgeCheck;
-  label: string;
-  value: number | string;
-  hint: string;
-  href: string;
-  accent?: 'warning' | 'primary';
-}): JSX.Element {
-  const iconClass =
-    accent === 'warning'
-      ? 'bg-amber-500/12 text-amber-600 dark:text-amber-300'
-      : 'bg-primary/12 text-primary';
-
-  return (
-    <Link href={href} className="group block focus-visible:outline-none">
-      <Card className="group-hover:border-primary/40 group-focus-visible:ring-ring h-full transition-colors duration-150 group-focus-visible:ring-2">
-        <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconClass}`}
-            >
-              <Icon className="h-5 w-5" />
-            </div>
-            <ArrowUpRight className="text-muted-foreground/50 group-hover:text-primary h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
-              {label}
-            </p>
-            <p className="font-display mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight">
-              {value}
-            </p>
-            <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
-  );
-}
-
 function ShortcutCard({
   icon: Icon,
   title,
@@ -376,13 +325,16 @@ function ShortcutCard({
     <Link href={href} className="group block focus-visible:outline-none">
       <Card className="group-hover:border-primary/40 group-focus-visible:ring-ring h-full transition-colors duration-150 group-focus-visible:ring-2">
         <CardContent className="flex h-full items-start gap-3.5 p-5">
-          <div className="bg-primary/12 text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-            <Icon className="h-5 w-5" />
+          <div className="bg-primary/12 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+            <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-sm font-semibold tracking-tight">{title}</h3>
-              <ArrowRight className="text-muted-foreground/50 group-hover:text-primary h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5" />
+              <ArrowRight
+                className="text-muted-foreground/50 group-hover:text-primary h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
             </div>
             <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{description}</p>
           </div>
