@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  ArrowRight,
+  ClipboardList,
+  FileText,
+  IndianRupee,
+  type LucideIcon,
+  ReceiptText,
+} from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -618,8 +626,6 @@ export function HrManagement({
   const maxWorkReports = Math.max(1, ...workSummaryRows.map((row) => row.reports));
   const maxWorkDoctors = Math.max(1, ...workSummaryRows.map((row) => row.doctors));
   const maxWorkChemists = Math.max(1, ...workSummaryRows.map((row) => row.chemists));
-  const activeSectionLabel =
-    HR_SECTIONS.find((section) => section.key === activeSection)?.label ?? 'Overview';
   const sectionClass = (section: HrSection): string => (activeSection === section ? '' : 'hidden');
 
   function updateRecordForm<K extends keyof HrRecordFormState>(
@@ -1047,57 +1053,60 @@ export function HrManagement({
         </div>
       ) : null}
 
-      <section className="bg-card space-y-4 rounded-xl border p-4 shadow-sm sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-              Super Admin HR
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight">HR Control Center</h2>
-            <p className="text-muted-foreground mt-2 max-w-3xl text-sm">
-              {activeSectionLabel} · employee records, payroll, reimbursements, holidays, and field
-              activity are separated into focused work areas.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-sm sm:min-w-[320px]">
-            <MetricCard label="Active Employees" value={String(activeRecords.length)} />
-            <MetricCard
-              label="Pending Actions"
-              value={String(pendingExpenseCount + pendingLeaveCount)}
-            />
-          </div>
+      <div className="border-border/60 bg-card/55 rounded-2xl border p-2 backdrop-blur-xl">
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {HR_SECTIONS.map((section) => (
+            <button
+              key={section.key}
+              type="button"
+              aria-pressed={activeSection === section.key}
+              className={
+                activeSection === section.key
+                  ? 'bg-primary/12 text-primary ring-primary/20 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold ring-1 transition-colors duration-150'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium transition-colors duration-150'
+              }
+              onClick={() =>
+                setActiveSection((current) =>
+                  current === section.key && section.key !== 'overview' ? 'overview' : section.key,
+                )
+              }
+            >
+              {section.label}
+            </button>
+          ))}
         </div>
-
-        <div className="bg-muted/30 overflow-x-auto rounded-lg border p-1">
-          <div className="flex min-w-max gap-1">
-            {HR_SECTIONS.map((section) => (
-              <button
-                key={section.key}
-                type="button"
-                aria-pressed={activeSection === section.key}
-                className={
-                  activeSection === section.key
-                    ? 'bg-background rounded-md px-3 py-2 text-sm font-semibold shadow-sm'
-                    : 'text-muted-foreground hover:bg-background/70 hover:text-foreground rounded-md px-3 py-2 text-sm font-medium'
-                }
-                onClick={() =>
-                  setActiveSection((current) =>
-                    current === section.key && section.key !== 'overview'
-                      ? 'overview'
-                      : section.key,
-                  )
-                }
-              >
-                {section.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
+      </div>
 
       {activeSection === 'overview' ? (
-        <section className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <section className="space-y-6">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <QuickAction
+              icon={FileText}
+              label="Create / edit HR record"
+              description="Employee profiles & letters"
+              onClick={() => setActiveSection('records')}
+            />
+            <QuickAction
+              icon={IndianRupee}
+              label="Prepare salary slips"
+              description="Monthly payroll & payouts"
+              onClick={() => setActiveSection('salary')}
+            />
+            <QuickAction
+              icon={ReceiptText}
+              label="Review expenses"
+              description="Allowances & extra claims"
+              onClick={() => setActiveSection('expenses')}
+            />
+            <QuickAction
+              icon={ClipboardList}
+              label="Check work reports"
+              description="Daily field activity logs"
+              onClick={() => setActiveSection('work')}
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <MetricCard label="Active Employees" value={String(activeRecords.length)} />
             <MetricCard
               label="Salary Pending"
@@ -1110,6 +1119,7 @@ export function HrManagement({
             <MetricCard label="Pending Holidays" value={String(pendingLeaveCount)} />
             <MetricCard label="Pending Expenses" value={String(pendingExpenseCount)} />
           </div>
+
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1136,6 +1146,7 @@ export function HrManagement({
               />
             </CardContent>
           </Card>
+
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1174,15 +1185,6 @@ export function HrManagement({
               />
             </CardContent>
           </Card>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <QuickAction
-              label="Create / edit HR record"
-              onClick={() => setActiveSection('records')}
-            />
-            <QuickAction label="Prepare salary slips" onClick={() => setActiveSection('salary')} />
-            <QuickAction label="Review expenses" onClick={() => setActiveSection('expenses')} />
-            <QuickAction label="Check work reports" onClick={() => setActiveSection('work')} />
-          </div>
         </section>
       ) : null}
 
@@ -1192,7 +1194,7 @@ export function HrManagement({
             <div>
               <CardTitle className="text-base">Employee HR Information</CardTitle>
               <p className="text-muted-foreground mt-1 text-sm">
-                This does not change login roles or permissions. Those stay in Employee Permissions.
+                This does not change login roles or permissions. Those stay in Permissions.
               </p>
             </div>
             <Button
@@ -2138,9 +2140,13 @@ function MonthYearSelect({
 
 function MetricCard({ label, value }: { label: string; value: string }): JSX.Element {
   return (
-    <div className="rounded-lg border p-4">
-      <p className="text-muted-foreground text-xs uppercase tracking-wider">{label}</p>
-      <p className="mt-2 break-words text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
+    <div className="border-border/60 bg-card/70 rounded-2xl border p-4 shadow-[0_1px_0_0_hsl(0_0%_100%/0.04)_inset]">
+      <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+        {label}
+      </p>
+      <p className="font-display mt-1.5 break-words text-2xl font-semibold tabular-nums tracking-tight">
+        {value}
+      </p>
     </div>
   );
 }
@@ -2159,14 +2165,36 @@ function StatusPill({ status }: { status: string }): JSX.Element {
   );
 }
 
-function QuickAction({ label, onClick }: { label: string; onClick: () => void }): JSX.Element {
+function QuickAction({
+  icon: Icon,
+  label,
+  description,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  description: string;
+  onClick: () => void;
+}): JSX.Element {
   return (
     <button
       type="button"
-      className="bg-card rounded-lg border p-4 text-left text-sm font-semibold shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20"
+      className="border-border/60 bg-card/70 hover:border-primary/40 focus-visible:ring-ring group flex items-start gap-3 rounded-2xl border p-4 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2"
       onClick={onClick}
     >
-      {label}
+      <div className="bg-primary/12 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-display text-sm font-semibold leading-snug">{label}</span>
+          <ArrowRight
+            className="text-muted-foreground/50 group-hover:text-primary h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </div>
+        <p className="text-muted-foreground mt-0.5 text-xs">{description}</p>
+      </div>
     </button>
   );
 }

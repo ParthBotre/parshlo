@@ -48,7 +48,7 @@ interface SpotlightSlideshowProps {
   emptyDescription?: string;
 }
 
-const AUTOPLAY_INTERVAL_MS = 5000;
+const AUTOPLAY_INTERVAL_MS = 3000;
 const SWIPE_THRESHOLD_PX = 36;
 const EASING = [0.2, 0, 0, 1] as const;
 
