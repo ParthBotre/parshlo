@@ -1,9 +1,9 @@
-import { ArrowLeft } from 'lucide-react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { type ReactNode } from 'react';
 
+import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { Card, CardContent } from '@/components/ui/card';
 import { getProductSalesByCity } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
@@ -129,21 +129,13 @@ export default async function ProductSalesByCityPage({
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-6 overflow-hidden">
-      <Link
-        href={`/admin/analytics/gross?period=${period}&anchor=${anchor}`}
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="h-4 w-4" /> Sales analytics
-      </Link>
-
-      <div>
-        <h1 className="font-display break-words text-2xl font-semibold tracking-tight sm:text-3xl">
-          {report?.productName ?? 'Product sales by city'}
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          City-wise sales for this product in the selected period.
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Overview"
+        title={report?.productName ?? 'Product sales by city'}
+        description="City-wise sales for this product in the selected period."
+        backHref={`/admin/analytics/gross?period=${period}&anchor=${anchor}`}
+        backLabel="Sales analytics"
+      />
 
       <Card className="min-w-0 overflow-hidden">
         <CardContent className="space-y-4 p-5">

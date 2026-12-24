@@ -1,7 +1,9 @@
 import { Package } from 'lucide-react';
 import { type Metadata } from 'next';
 
+import { AdminEmptyState, AdminNotice, AdminPageHeader } from '@/components/admin/admin-ui';
 import { ProductManagement } from '@/components/admin/product-management';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { listAdminProducts } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
@@ -36,34 +38,40 @@ export default async function AdminProductsPage(): Promise<JSX.Element> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Products</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {products.length} SKUs listed. Add drafts, update rates, and disable old products safely.
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Catalog & Buyers"
+        title="Products"
+        description="Add drafts, update Rate A/B pricing, manage R2 product imagery, and retire SKUs safely."
+        badge={
+          canManageProducts && !error ? (
+            <Badge variant="secondary" className="tabular-nums">
+              {products.length} SKUs
+            </Badge>
+          ) : undefined
+        }
+      />
 
       {!canManageProducts ? (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
+        <AdminNotice tone="warning" title="Restricted access">
           Only admins and super admins can manage products.
-        </div>
+        </AdminNotice>
       ) : error ? (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border p-4 text-sm">
+        <AdminNotice tone="error" title="Could not load products">
           {error}
-        </div>
+        </AdminNotice>
       ) : null}
 
-      {!error && products.length === 0 ? (
+      {!error && canManageProducts && products.length === 0 ? (
         <Card>
-          <CardContent className="text-muted-foreground flex flex-col items-center gap-3 p-12 text-center">
-            <Package className="h-10 w-10 opacity-60" />
-            <p className="text-sm">No products yet.</p>
-            <p className="text-xs opacity-80">
-              Run <code className="font-mono">make db-seed</code> if this is a fresh database.
-            </p>
+          <CardContent className="p-0">
+            <AdminEmptyState
+              icon={Package}
+              title="No products yet"
+              description="Run make db-seed if this is a fresh database, or add your first SKU above."
+            />
           </CardContent>
         </Card>
-      ) : !error ? (
+      ) : !error && canManageProducts ? (
         <ProductManagement products={products} />
       ) : null}
     </div>

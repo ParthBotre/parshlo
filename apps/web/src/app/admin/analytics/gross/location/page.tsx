@@ -1,8 +1,8 @@
-import { ArrowLeft } from 'lucide-react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { Card, CardContent } from '@/components/ui/card';
 import { loadMonthOrdersForAnalytics } from '@/lib/admin-gross-analytics';
 import { ApiError } from '@/lib/api-client';
@@ -185,21 +185,13 @@ export default async function GrossSalesLocationDetailPage({
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-6 overflow-hidden">
-      <Link
-        href="/admin/analytics/gross"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="h-4 w-4" /> Sales analytics
-      </Link>
-
-      <div>
-        <h1 className="font-display break-words text-2xl font-semibold tracking-tight sm:text-3xl">
-          {report.city}
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Buyers who purchased in this city for the selected period.
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Overview"
+        title={report.city}
+        description="Buyers who purchased in this city for the selected period."
+        backHref="/admin/analytics/gross"
+        backLabel="Sales analytics"
+      />
 
       <Card className="min-w-0 overflow-hidden">
         <CardContent className="space-y-4 p-5">

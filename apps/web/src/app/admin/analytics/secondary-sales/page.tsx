@@ -1,9 +1,8 @@
-import { ArrowLeft, BarChart3 } from 'lucide-react';
 import { type Metadata } from 'next';
-import Link from 'next/link';
 
 import SecondarySalesClient from './secondary-sales-client';
 
+import { AdminNotice, AdminPageHeader } from '@/components/admin/admin-ui';
 import { Card, CardContent } from '@/components/ui/card';
 import { getSecondarySalesDashboard } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
@@ -102,28 +101,14 @@ export default async function SecondarySalesPage({
   }
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-6 overflow-hidden">
-      <Link
-        href="/admin/analytics/gross"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="h-4 w-4" /> Sales analytics
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display break-words text-2xl font-semibold tracking-tight sm:text-3xl">
-            Secondary sales
-          </h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
-            Compare stockist primary sales from Parshlo orders against the month-end secondary sales
-            values they report after selling onward to chemists.
-          </p>
-        </div>
-        <div className="bg-primary/10 text-primary flex h-11 w-11 items-center justify-center rounded-lg">
-          <BarChart3 className="h-5 w-5" />
-        </div>
-      </div>
+    <div className="w-full min-w-0 max-w-full space-y-6">
+      <AdminPageHeader
+        eyebrow="Sales & Orders"
+        title="Secondary sales"
+        description="Compare stockist primary sales from Parshlo orders against month-end secondary sales reported onward to chemists."
+        backHref="/admin/analytics/gross"
+        backLabel="Sales analytics"
+      />
 
       <Card className="min-w-0 overflow-hidden">
         <CardContent className="p-5">
@@ -170,9 +155,9 @@ export default async function SecondarySalesPage({
       </Card>
 
       {loadError ? (
-        <p className="text-destructive border-destructive/30 bg-destructive/10 rounded-lg border px-4 py-3 text-sm">
+        <AdminNotice tone="error" title="Could not load secondary sales">
           {loadError}
-        </p>
+        </AdminNotice>
       ) : null}
 
       {dashboard ? (

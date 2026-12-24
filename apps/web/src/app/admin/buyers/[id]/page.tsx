@@ -3,6 +3,7 @@ import { type Metadata } from 'next';
 import Link from 'next/link';
 import { type z } from 'zod';
 
+import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { BuyerManagementPanel } from '@/components/admin/buyer-management-panel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -305,24 +306,18 @@ export default async function BuyerDetailPage({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <Link href="/admin/buyers" className="text-muted-foreground hover:text-foreground text-sm">
-          ← All buyers
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="font-display text-3xl font-semibold tracking-tight">
-              {buyer.businessName ?? buyer.fullName}
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {buyer.fullName} · {buyer.email}
-            </p>
-          </div>
+      <AdminPageHeader
+        eyebrow="Catalog & Buyers"
+        title={buyer.businessName ?? buyer.fullName}
+        description={`${buyer.fullName} · ${buyer.email}`}
+        backHref="/admin/buyers"
+        backLabel="All buyers"
+        badge={
           <Badge variant={STATUS_VARIANTS[buyer.accountStatus] ?? 'secondary'}>
             {buyer.accountStatus.replace(/_/g, ' ')}
           </Badge>
-        </div>
-      </div>
+        }
+      />
 
       {canManageBuyer ? <BuyerManagementPanel buyer={buyer} /> : null}
 

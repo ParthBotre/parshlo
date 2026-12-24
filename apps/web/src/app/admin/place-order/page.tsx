@@ -1,6 +1,7 @@
 import { type Metadata } from 'next';
 
 import { AdminPlaceOrderPanel } from '@/components/admin/admin-place-order-panel';
+import { AdminNotice, AdminPageHeader } from '@/components/admin/admin-ui';
 import { listAllBuyers } from '@/lib/api/admin';
 import { listBuyerCatalog } from '@/lib/api/products';
 import { ApiError } from '@/lib/api-client';
@@ -36,18 +37,18 @@ export default async function AdminPlaceOrderPage(): Promise<JSX.Element> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Place order</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Create a B2B order on behalf of a verified buyer — useful when they request assistance by
-          phone or email.
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Sales & Orders"
+        title="Place order"
+        description="Create a B2B order on behalf of a verified buyer — ideal for phone or email requests."
+        backHref="/admin/orders"
+        backLabel="Back to orders"
+      />
 
       {error ? (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border p-4 text-sm">
+        <AdminNotice tone="error" title="Could not load order workspace">
           {error}
-        </div>
+        </AdminNotice>
       ) : (
         <AdminPlaceOrderPanel buyers={buyers} products={products} />
       )}

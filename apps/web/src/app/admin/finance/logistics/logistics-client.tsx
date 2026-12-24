@@ -754,29 +754,22 @@ export default function LogisticsPageClient({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-          Logistics Reconciliation
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Log consignments daily · Reconcile courier bills monthly
-        </p>
-      </div>
-
       {error && (
-        <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-3 text-sm">
+        <div
+          role="alert"
+          className="border-destructive/35 bg-destructive/10 rounded-xl border px-4 py-3 text-sm text-red-800 dark:text-red-200"
+        >
           {error}
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b pb-0">
+      <div className="border-border/60 flex gap-1 overflow-x-auto border-b">
         {(['consignments', 'statements', 'couriers'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium capitalize transition-colors ${tab === t ? 'border-primary text-primary' : 'text-muted-foreground hover:text-foreground border-transparent'}`}
+            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium capitalize transition-colors duration-150 ${tab === t ? 'border-primary text-primary' : 'text-muted-foreground hover:text-foreground border-transparent'}`}
           >
             {t}
           </button>

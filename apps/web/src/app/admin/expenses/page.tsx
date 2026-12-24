@@ -1,13 +1,14 @@
 import { type Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { ExpenseReview } from '@/components/admin/expense-review';
 import { getHrDashboard } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
 import { getSession } from '@/lib/auth/session';
 
 export const metadata: Metadata = {
-  title: 'Expenses',
+  title: 'Expense Review',
   robots: { index: false, follow: false },
 };
 
@@ -37,12 +38,11 @@ export default async function AdminExpensesPage(): Promise<JSX.Element> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Expenses</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Review monthly employee expense submissions.
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Finance & Ops"
+        title="Expense Review"
+        description="Review and approve monthly employee expense submissions."
+      />
 
       <ExpenseReview initialExpenses={dashboard.expenses} />
     </div>

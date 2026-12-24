@@ -1,12 +1,14 @@
 import { type Metadata } from 'next';
 
+import { AdminNotice, AdminPageHeader } from '@/components/admin/admin-ui';
 import { EmployeeManagement } from '@/components/admin/employee-management';
+import { Badge } from '@/components/ui/badge';
 import { listEmployees } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
 import { getSession } from '@/lib/auth/session';
 
 export const metadata: Metadata = {
-  title: 'Admin · Employees',
+  title: 'Admin · Permissions',
   robots: { index: false, follow: false },
 };
 
@@ -32,21 +34,27 @@ export default async function EmployeesPage(): Promise<JSX.Element> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Employees</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Create, suspend, and update internal admin access without touching seed files.
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Team & HR"
+        title="Permissions"
+        description="Create, suspend, and update internal admin roles without touching seed files."
+        badge={
+          canManageEmployees && !error ? (
+            <Badge variant="secondary" className="tabular-nums">
+              {employees.length} members
+            </Badge>
+          ) : undefined
+        }
+      />
 
       {!canManageEmployees ? (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
-          Only super admins can manage employee access.
-        </div>
+        <AdminNotice tone="warning" title="Restricted access">
+          Only super admins can manage employee permissions.
+        </AdminNotice>
       ) : error ? (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border p-4 text-sm">
+        <AdminNotice tone="error" title="Could not load employees">
           {error}
-        </div>
+        </AdminNotice>
       ) : (
         <EmployeeManagement employees={employees} />
       )}

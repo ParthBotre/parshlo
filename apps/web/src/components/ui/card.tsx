@@ -9,7 +9,7 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
       className={cn(
         // iOS-style: generous corner radius, faint border, frosted card body,
         // soft elevation that grows on hover.
-        'border-border/60 bg-card/70 text-card-foreground rounded-2xl border shadow-[0_1px_0_0_hsl(0_0%_100%/0.04)_inset,0_8px_24px_-12px_hsl(0_0%_0%/0.5)] backdrop-blur-xl transition-all duration-200 hover:shadow-[0_1px_0_0_hsl(0_0%_100%/0.06)_inset,0_16px_36px_-16px_hsl(0_0%_0%/0.6)]',
+        'border-border/60 bg-card/70 text-card-foreground rounded-2xl border shadow-[0_1px_0_0_hsl(0_0%_100%/0.04)_inset,0_8px_24px_-12px_hsl(0_0%_0%/0.45)] backdrop-blur-xl transition-shadow duration-200',
         className,
       )}
       {...props}

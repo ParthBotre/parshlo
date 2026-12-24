@@ -1,8 +1,8 @@
-import { ArrowLeft } from 'lucide-react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { type ReactNode } from 'react';
 
+import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { Card, CardContent } from '@/components/ui/card';
 import { getSalesAnalytics } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api-client';
@@ -128,24 +128,14 @@ export default async function GrossSalesByCityPage({
   }
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-6 overflow-hidden">
-      <Link
-        href="/admin"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="h-4 w-4" /> Analytics
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display break-words text-2xl font-semibold tracking-tight sm:text-3xl">
-            Sales analytics
-          </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Gross sales, product-wise sales, and city-wise sales for the selected period.
-          </p>
-        </div>
-      </div>
+    <div className="w-full min-w-0 max-w-full space-y-6">
+      <AdminPageHeader
+        eyebrow="Overview"
+        title="Sales analytics"
+        description="Gross sales, product-wise performance, and city-wise revenue for the selected period."
+        backHref="/admin"
+        backLabel="Analytics overview"
+      />
 
       <Card className="min-w-0 overflow-hidden">
         <CardContent className="space-y-4 p-5">
