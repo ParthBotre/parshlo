@@ -3,9 +3,13 @@ import { type Metadata } from 'next';
 
 import { ProductCta } from '@/components/layout/product-cta';
 import { Card, CardContent } from '@/components/ui/card';
+import { buildCanonicalUrl } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Certifications',
+  description:
+    'View Parshlo regulatory registrations and quality compliance standards, including GSTIN, CDSCO, and FSSAI.',
+  alternates: { canonical: buildCanonicalUrl('/certifications') },
 };
 
 const CERTS = [
