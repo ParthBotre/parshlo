@@ -13,6 +13,8 @@ import {
 } from '@parshlo/types';
 import {
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   History,
   IndianRupee,
   MapPin,
@@ -184,6 +186,36 @@ interface FormState {
   note: string;
 }
 
+type ActivitySortOption =
+  | 'date-desc'
+  | 'date-asc'
+  | 'doctor-asc'
+  | 'doctor-desc'
+  | 'amount-desc'
+  | 'amount-asc';
+
+function normalizeLookupKey(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function buildBuckets(
+  entries: Map<string, { label: string; count: number; totalPaise: number }>,
+  grandTotalPaise: number,
+): DoctorActivitySummaryBucket[] {
+  return Array.from(entries.entries())
+    .map(([key, item]) => ({
+      key,
+      label: item.label,
+      count: item.count,
+      totalPaise: item.totalPaise,
+      sharePercent:
+        grandTotalPaise > 0 ? Math.round((item.totalPaise / grandTotalPaise) * 1000) / 10 : 0,
+    }))
+    .sort(
+      (a, b) => b.totalPaise - a.totalPaise || b.count - a.count || a.label.localeCompare(b.label),
+    );
+}
+
 function emptyForm(): FormState {
   return {
     doctorName: '',
@@ -210,10 +242,14 @@ export function DoctorActivityPanel({
   const [month, setMonth] = useState<number>(
     initialData.analytics.month ?? new Date().getMonth() + 1,
   );
+  const [doctorFilter, setDoctorFilter] = useState<string>('');
   const [regionFilter, setRegionFilter] = useState<string>('');
   const [designationFilter, setDesignationFilter] = useState<DoctorDesignation | ''>('');
   const [searchInput, setSearchInput] = useState<string>('');
   const [appliedSearch, setAppliedSearch] = useState<string>('');
+  const [sortBy, setSortBy] = useState<ActivitySortOption>('date-desc');
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -521,9 +557,151 @@ export function DoctorActivityPanel({
     return Array.from(seen.values());
   }, [data.availableRegions]);
 
+  const doctorFilteredActivities = useMemo(() => {
+    if (!doctorFilter) return data.activities;
+    const target = normalizeLookupKey(doctorFilter);
+    return data.activities.filter((row) => normalizeLookupKey(row.doctorName) === target);
+  }, [data.activities, doctorFilter]);
+
+  const sortedActivities = useMemo(() => {
+    const copy = [...doctorFilteredActivities];
+    switch (sortBy) {
+      case 'date-asc':
+        copy.sort(
+          (a, b) =>
+            a.activityDate.localeCompare(b.activityDate) || a.createdAt.localeCompare(b.createdAt),
+        );
+        break;
+      case 'doctor-asc':
+        copy.sort(
+          (a, b) =>
+            a.doctorName.localeCompare(b.doctorName) ||
+            b.activityDate.localeCompare(a.activityDate),
+        );
+        break;
+      case 'doctor-desc':
+        copy.sort(
+          (a, b) =>
+            b.doctorName.localeCompare(a.doctorName) ||
+            b.activityDate.localeCompare(a.activityDate),
+        );
+        break;
+      case 'amount-desc':
+        copy.sort(
+          (a, b) => b.amountPaise - a.amountPaise || b.activityDate.localeCompare(a.activityDate),
+        );
+        break;
+      case 'amount-asc':
+        copy.sort(
+          (a, b) => a.amountPaise - b.amountPaise || b.activityDate.localeCompare(a.activityDate),
+        );
+        break;
+      case 'date-desc':
+      default:
+        copy.sort(
+          (a, b) =>
+            b.activityDate.localeCompare(a.activityDate) || b.createdAt.localeCompare(a.createdAt),
+        );
+        break;
+    }
+    return copy;
+  }, [doctorFilteredActivities, sortBy]);
+
+  const viewAnalytics = useMemo(() => {
+    if (!doctorFilter) return data.analytics;
+    const doctorBuckets = new Map<string, { label: string; count: number; totalPaise: number }>();
+    const regionBuckets = new Map<string, { label: string; count: number; totalPaise: number }>();
+    const designationBuckets = new Map<
+      string,
+      { label: string; count: number; totalPaise: number }
+    >();
+    for (const d of DoctorDesignation.options) {
+      designationBuckets.set(d, { label: DOCTOR_DESIGNATION_LABELS[d], count: 0, totalPaise: 0 });
+    }
+    const monthlyMap = new Map<string, { count: number; totalPaise: number }>();
+    let totalPaise = 0;
+
+    for (const row of doctorFilteredActivities) {
+      totalPaise += row.amountPaise;
+
+      const docKey = normalizeLookupKey(row.doctorName);
+      const existingDoc = doctorBuckets.get(docKey);
+      if (existingDoc) {
+        existingDoc.count += 1;
+        existingDoc.totalPaise += row.amountPaise;
+      } else {
+        doctorBuckets.set(docKey, {
+          label: row.doctorName.trim(),
+          count: 1,
+          totalPaise: row.amountPaise,
+        });
+      }
+
+      const regKey = normalizeLookupKey(row.region);
+      const existingReg = regionBuckets.get(regKey);
+      if (existingReg) {
+        existingReg.count += 1;
+        existingReg.totalPaise += row.amountPaise;
+      } else {
+        regionBuckets.set(regKey, {
+          label: row.region.trim(),
+          count: 1,
+          totalPaise: row.amountPaise,
+        });
+      }
+
+      const desBucket = designationBuckets.get(row.designation);
+      if (desBucket) {
+        desBucket.count += 1;
+        desBucket.totalPaise += row.amountPaise;
+      }
+
+      const ym = row.activityDate.slice(0, 7);
+      const existingMonth = monthlyMap.get(ym);
+      if (existingMonth) {
+        existingMonth.count += 1;
+        existingMonth.totalPaise += row.amountPaise;
+      } else {
+        monthlyMap.set(ym, { count: 1, totalPaise: row.amountPaise });
+      }
+    }
+
+    return {
+      ...data.analytics,
+      totalPaise,
+      activityCount: doctorFilteredActivities.length,
+      uniqueDoctors: doctorBuckets.size,
+      activeRegions: regionBuckets.size,
+      byDoctor: buildBuckets(doctorBuckets, totalPaise),
+      byRegion: buildBuckets(regionBuckets, totalPaise),
+      byDesignation: DoctorDesignation.options.map((d) => {
+        const item = designationBuckets.get(d) ?? {
+          label: DOCTOR_DESIGNATION_LABELS[d],
+          count: 0,
+          totalPaise: 0,
+        };
+        return {
+          key: d,
+          label: item.label,
+          count: item.count,
+          totalPaise: item.totalPaise,
+          sharePercent: totalPaise > 0 ? Math.round((item.totalPaise / totalPaise) * 1000) / 10 : 0,
+        };
+      }),
+      monthlyTrend: Array.from(monthlyMap.entries())
+        .map(([m, item]) => ({ month: m, count: item.count, totalPaise: item.totalPaise }))
+        .sort((a, b) => a.month.localeCompare(b.month)),
+    };
+  }, [data.analytics, doctorFilter, doctorFilteredActivities]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedActivities.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageStartIdx = (safePage - 1) * pageSize;
+  const pagedActivities = sortedActivities.slice(pageStartIdx, pageStartIdx + pageSize);
+
   const maxMonthlyPaise = useMemo(
-    () => data.analytics.monthlyTrend.reduce((m, r) => Math.max(m, r.totalPaise), 0),
-    [data.analytics.monthlyTrend],
+    () => viewAnalytics.monthlyTrend.reduce((m, r) => Math.max(m, r.totalPaise), 0),
+    [viewAnalytics.monthlyTrend],
   );
 
   const periodHeading =
@@ -533,7 +711,9 @@ export function DoctorActivityPanel({
         ? `Year ${year}`
         : 'All Time';
 
-  const hasFilters = Boolean(regionFilter || designationFilter || appliedSearch.trim());
+  const hasFilters = Boolean(
+    doctorFilter || regionFilter || designationFilter || appliedSearch.trim(),
+  );
 
   return (
     <div className="space-y-6">
@@ -956,6 +1136,7 @@ export function DoctorActivityPanel({
                   type="button"
                   onClick={() => {
                     setPeriod(tab.id);
+                    setPage(1);
                     void fetchDashboard({ period: tab.id });
                   }}
                   aria-pressed={period === tab.id}
@@ -978,6 +1159,7 @@ export function DoctorActivityPanel({
                 onChange={(e) => {
                   const nextYear = Number(e.target.value);
                   setYear(nextYear);
+                  setPage(1);
                   void fetchDashboard({ year: nextYear });
                 }}
                 className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
@@ -997,6 +1179,7 @@ export function DoctorActivityPanel({
                 onChange={(e) => {
                   const nextMonth = Number(e.target.value);
                   setMonth(nextMonth);
+                  setPage(1);
                   void fetchDashboard({ month: nextMonth });
                 }}
                 className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
@@ -1010,11 +1193,29 @@ export function DoctorActivityPanel({
             ) : null}
 
             <select
+              aria-label="Filter by doctor"
+              value={doctorFilter}
+              onChange={(e) => {
+                setDoctorFilter(e.target.value);
+                setPage(1);
+              }}
+              className="border-input bg-background h-9 max-w-[200px] rounded-lg border px-2.5 text-xs font-medium outline-none"
+            >
+              <option value="">All doctors</option>
+              {data.availableDoctors.map((doc) => (
+                <option key={doc} value={doc}>
+                  {doc}
+                </option>
+              ))}
+            </select>
+
+            <select
               aria-label="Filter by region"
               value={regionFilter}
               onChange={(e) => {
                 const nextRegion = e.target.value;
                 setRegionFilter(nextRegion);
+                setPage(1);
                 void fetchDashboard({ region: nextRegion });
               }}
               className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
@@ -1033,6 +1234,7 @@ export function DoctorActivityPanel({
               onChange={(e) => {
                 const nextDes = e.target.value as DoctorDesignation | '';
                 setDesignationFilter(nextDes);
+                setPage(1);
                 void fetchDashboard({ designation: nextDes });
               }}
               className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
@@ -1065,10 +1267,12 @@ export function DoctorActivityPanel({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
+                  setDoctorFilter('');
                   setRegionFilter('');
                   setDesignationFilter('');
                   setSearchInput('');
                   setAppliedSearch('');
+                  setPage(1);
                   void fetchDashboard({ region: '', designation: '', q: '' });
                 }}
               >
@@ -1083,26 +1287,26 @@ export function DoctorActivityPanel({
       <div className={cn('grid gap-4 sm:grid-cols-2 xl:grid-cols-4', loading && 'opacity-70')}>
         <AdminStatCard
           icon={IndianRupee}
-          label={`Spend · ${periodHeading}`}
-          value={formatINR(data.analytics.totalPaise)}
+          label={doctorFilter ? `Spend · ${doctorFilter}` : `Spend · ${periodHeading}`}
+          value={formatINR(viewAnalytics.totalPaise)}
           hint={hasFilters ? 'Filtered total' : 'Period total'}
         />
         <AdminStatCard
           icon={Calendar}
           label="Activities"
-          value={data.analytics.activityCount}
+          value={viewAnalytics.activityCount}
           hint={`${periodHeading}`}
         />
         <AdminStatCard
           icon={Users}
           label="Unique doctors"
-          value={data.analytics.uniqueDoctors}
+          value={viewAnalytics.uniqueDoctors}
           hint="In selected view"
         />
         <AdminStatCard
           icon={MapPin}
           label="Active regions"
-          value={data.analytics.activeRegions}
+          value={viewAnalytics.activeRegions}
           hint="In selected view"
         />
       </div>
@@ -1112,37 +1316,49 @@ export function DoctorActivityPanel({
         <BreakdownCard
           icon={Users}
           title="By doctor"
-          subtitle={`${data.analytics.uniqueDoctors} doctors`}
-          rows={data.analytics.byDoctor}
+          subtitle={
+            doctorFilter
+              ? `Filtered: ${doctorFilter} (click to clear)`
+              : `${viewAnalytics.uniqueDoctors} doctors (click to filter)`
+          }
+          rows={viewAnalytics.byDoctor}
           emptyLabel="No DRx entries in this period."
+          activeKey={doctorFilter ? normalizeLookupKey(doctorFilter) : undefined}
+          onSelect={(label) => {
+            const next =
+              doctorFilter && normalizeLookupKey(doctorFilter) === normalizeLookupKey(label)
+                ? ''
+                : label;
+            setDoctorFilter(next);
+            setPage(1);
+          }}
         />
         <BreakdownCard
           icon={MapPin}
           title="By region"
-          subtitle={`${data.analytics.activeRegions} regions`}
-          rows={data.analytics.byRegion}
+          subtitle={`${viewAnalytics.activeRegions} regions`}
+          rows={viewAnalytics.byRegion}
           emptyLabel="No regions recorded in this period."
         />
         <BreakdownCard
           icon={Stethoscope}
           title="By designation"
           subtitle="Ortho · Gynaec · GP · Physician · Others"
-          rows={data.analytics.byDesignation}
+          rows={viewAnalytics.byDesignation}
           emptyLabel="No designation data yet."
         />
       </div>
 
       {/* Monthly Trend (Year / All Time) */}
-      {period !== 'month' && data.analytics.monthlyTrend.length > 0 ? (
+      {period !== 'month' && viewAnalytics.monthlyTrend.length > 0 ? (
         <Card className="overflow-hidden">
           <CardContent className="p-0">
             <div className="p-5 pb-4">
               <h2 className="font-display text-base font-semibold tracking-tight">
                 Monthly trend · {periodHeading}
+                {doctorFilter ? ` · ${doctorFilter}` : ''}
               </h2>
-              <p className="text-muted-foreground text-xs">
-                Total doctor activity spend grouped by month.
-              </p>
+              <p className="text-muted-foreground text-xs">Total DRx spend grouped by month.</p>
             </div>
             <div className="border-border/60 overflow-x-auto border-t">
               <table className="w-full min-w-[440px] text-sm">
@@ -1155,7 +1371,7 @@ export function DoctorActivityPanel({
                   </tr>
                 </thead>
                 <tbody className="divide-border/50 divide-y">
-                  {data.analytics.monthlyTrend.map((row) => {
+                  {viewAnalytics.monthlyTrend.map((row) => {
                     const pct =
                       maxMonthlyPaise > 0
                         ? Math.max(3, Math.round((row.totalPaise / maxMonthlyPaise) * 100))
@@ -1190,19 +1406,53 @@ export function DoctorActivityPanel({
       {/* Activity Ledger Table */}
       <Card className="overflow-hidden">
         <CardContent className="p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-5">
             <div>
               <h2 className="font-display text-base font-semibold tracking-tight">
                 Activity records
               </h2>
               <p className="text-muted-foreground text-xs tabular-nums">
-                {data.activities.length} {data.activities.length === 1 ? 'record' : 'records'} in{' '}
+                {sortedActivities.length} {sortedActivities.length === 1 ? 'record' : 'records'} in{' '}
                 {periodHeading}
+                {doctorFilter ? ` · ${doctorFilter}` : ''}
               </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Sort activity records"
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value as ActivitySortOption);
+                  setPage(1);
+                }}
+                className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
+              >
+                <option value="date-desc">Date: Newest first</option>
+                <option value="date-asc">Date: Oldest first</option>
+                <option value="doctor-asc">Doctor: A – Z</option>
+                <option value="doctor-desc">Doctor: Z – A</option>
+                <option value="amount-desc">Amount: High – Low</option>
+                <option value="amount-asc">Amount: Low – High</option>
+              </select>
+
+              <select
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
+              >
+                <option value={10}>10 / page</option>
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+              </select>
             </div>
           </div>
 
-          {data.activities.length === 0 ? (
+          {sortedActivities.length === 0 ? (
             <div className="border-border/60 border-t">
               <AdminEmptyState
                 compact
@@ -1212,102 +1462,139 @@ export function DoctorActivityPanel({
               />
             </div>
           ) : (
-            <div className="border-border/60 overflow-x-auto border-t">
-              <table className="w-full min-w-[860px] text-sm">
-                <thead className="bg-secondary/40 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3 text-start">Date</th>
-                    <th className="px-4 py-3 text-start">Doctor</th>
-                    <th className="px-4 py-3 text-start">Region</th>
-                    <th className="px-4 py-3 text-start">Designation</th>
-                    <th className="px-4 py-3 text-end">Amount</th>
-                    <th className="px-4 py-3 text-start">Note</th>
-                    <th className="px-4 py-3 text-start">Filed / Edited by</th>
-                    <th className="px-4 py-3 text-end">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-border/50 divide-y">
-                  {data.activities.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-accent/35 align-top transition-colors duration-150"
-                    >
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
-                        {formatIsoDateToDdMmYyyy(row.activityDate)}
-                      </td>
-                      <td className="px-4 py-3 font-medium">{row.doctorName}</td>
-                      <td className="text-muted-foreground px-4 py-3">{row.region}</td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          variant={designationBadgeVariant(row.designation)}
-                          className="whitespace-nowrap text-[11px]"
-                        >
-                          {DOCTOR_DESIGNATION_LABELS[row.designation]}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-end font-mono font-medium tabular-nums">
-                        {formatINR(row.amountPaise)}
-                      </td>
-                      <td className="text-muted-foreground max-w-[220px] px-4 py-3 text-xs leading-relaxed">
-                        {row.note ? (
-                          <p className="line-clamp-3 whitespace-pre-wrap">{row.note}</p>
-                        ) : (
-                          <span className="opacity-50">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <p className="font-medium leading-tight">Filed: {row.createdBy.fullName}</p>
-                        <p className="text-muted-foreground mt-0.5 text-[11px] tabular-nums">
-                          {formatDateTimeIst(row.createdAt)}
-                        </p>
-                        {row.editCount > 0 ? (
-                          <p className="text-muted-foreground mt-1 text-[11px]">
-                            Edited by{' '}
-                            <strong className="text-foreground">{row.updatedBy.fullName}</strong> (
-                            {row.editCount}×)
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-end">
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditForm(row)}
-                            aria-label={`Edit activity for ${row.doctorName}`}
-                            title="Edit"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void openHistory(row)}
-                            aria-label={`View history for ${row.doctorName}`}
-                            title="View audit history"
-                          >
-                            <History className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void handleDelete(row)}
-                            aria-label={`Delete activity for ${row.doctorName}`}
-                            title="Delete"
-                            className="text-destructive hover:text-destructive"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </td>
+            <>
+              <div className="border-border/60 overflow-x-auto border-t">
+                <table className="w-full min-w-[860px] text-sm">
+                  <thead className="bg-secondary/40 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3 text-start">Date</th>
+                      <th className="px-4 py-3 text-start">Doctor</th>
+                      <th className="px-4 py-3 text-start">Region</th>
+                      <th className="px-4 py-3 text-start">Designation</th>
+                      <th className="px-4 py-3 text-end">Amount</th>
+                      <th className="px-4 py-3 text-start">Note</th>
+                      <th className="px-4 py-3 text-start">Filed / Edited by</th>
+                      <th className="px-4 py-3 text-end">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-border/50 divide-y">
+                    {pagedActivities.map((row) => (
+                      <tr
+                        key={row.id}
+                        className="hover:bg-accent/35 align-top transition-colors duration-150"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
+                          {formatIsoDateToDdMmYyyy(row.activityDate)}
+                        </td>
+                        <td className="px-4 py-3 font-medium">{row.doctorName}</td>
+                        <td className="text-muted-foreground px-4 py-3">{row.region}</td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant={designationBadgeVariant(row.designation)}
+                            className="whitespace-nowrap text-[11px]"
+                          >
+                            {DOCTOR_DESIGNATION_LABELS[row.designation]}
+                          </Badge>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-end font-mono font-medium tabular-nums">
+                          {formatINR(row.amountPaise)}
+                        </td>
+                        <td className="text-muted-foreground max-w-[220px] px-4 py-3 text-xs leading-relaxed">
+                          {row.note ? (
+                            <p className="line-clamp-3 whitespace-pre-wrap">{row.note}</p>
+                          ) : (
+                            <span className="opacity-50">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          <p className="font-medium leading-tight">
+                            Filed: {row.createdBy.fullName}
+                          </p>
+                          <p className="text-muted-foreground mt-0.5 text-[11px] tabular-nums">
+                            {formatDateTimeIst(row.createdAt)}
+                          </p>
+                          {row.editCount > 0 ? (
+                            <p className="text-muted-foreground mt-1 text-[11px]">
+                              Edited by{' '}
+                              <strong className="text-foreground">{row.updatedBy.fullName}</strong>{' '}
+                              ({row.editCount}×)
+                            </p>
+                          ) : null}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-end">
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditForm(row)}
+                              aria-label={`Edit activity for ${row.doctorName}`}
+                              title="Edit"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void openHistory(row)}
+                              aria-label={`View history for ${row.doctorName}`}
+                              title="View audit history"
+                            >
+                              <History className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void handleDelete(row)}
+                              aria-label={`Delete activity for ${row.doctorName}`}
+                              title="Delete"
+                              className="text-destructive hover:text-destructive"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-xs">
+                <p className="text-muted-foreground tabular-nums">
+                  Showing {pageStartIdx + 1}–
+                  {Math.min(pageStartIdx + pageSize, sortedActivities.length)} of{' '}
+                  {sortedActivities.length}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft className="me-1 h-3.5 w-3.5" aria-hidden="true" />
+                    Prev
+                  </Button>
+                  <span className="text-muted-foreground px-1 font-mono tabular-nums">
+                    Page {safePage} / {totalPages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Next
+                    <ChevronRight className="ms-1 h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -1428,12 +1715,16 @@ function BreakdownCard({
   subtitle,
   rows,
   emptyLabel,
+  activeKey,
+  onSelect,
 }: {
   icon: typeof Users;
   title: string;
   subtitle: string;
   rows: DoctorActivitySummaryBucket[];
   emptyLabel: string;
+  activeKey?: string;
+  onSelect?: (label: string) => void;
 }): JSX.Element {
   return (
     <Card className="min-w-0 overflow-hidden">
@@ -1454,29 +1745,55 @@ function BreakdownCard({
           </p>
         ) : (
           <ul className="divide-border/50 border-border/60 max-h-[260px] divide-y overflow-y-auto border-t">
-            {rows.map((row) => (
-              <li key={row.key} className="px-4 py-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium">{row.label}</span>
-                  <span className="shrink-0 font-mono font-semibold tabular-nums">
-                    {formatINR(row.totalPaise)}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <div className="bg-secondary h-1.5 flex-1 overflow-hidden rounded-full">
-                    <div
-                      className="bg-primary h-full rounded-full"
-                      style={{
-                        width: `${row.totalPaise > 0 ? Math.max(4, Math.min(100, row.sharePercent)) : 0}%`,
-                      }}
-                    />
+            {rows.map((row) => {
+              const selected = activeKey !== undefined && row.key === activeKey;
+              const content = (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium">{row.label}</span>
+                    <span className="shrink-0 font-mono font-semibold tabular-nums">
+                      {formatINR(row.totalPaise)}
+                    </span>
                   </div>
-                  <span className="text-muted-foreground shrink-0 font-mono text-[10px] tabular-nums">
-                    {row.count}× · {row.sharePercent}%
-                  </span>
-                </div>
-              </li>
-            ))}
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="bg-secondary h-1.5 flex-1 overflow-hidden rounded-full">
+                      <div
+                        className="bg-primary h-full rounded-full"
+                        style={{
+                          width: `${row.totalPaise > 0 ? Math.max(4, Math.min(100, row.sharePercent)) : 0}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-muted-foreground shrink-0 font-mono text-[10px] tabular-nums">
+                      {row.count}× · {row.sharePercent}%
+                    </span>
+                  </div>
+                </>
+              );
+
+              return (
+                <li
+                  key={row.key}
+                  className={cn(
+                    'text-xs transition-colors',
+                    selected && 'bg-primary/10',
+                    !onSelect && 'px-4 py-2.5',
+                  )}
+                >
+                  {onSelect ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelect(row.label)}
+                      className="hover:bg-accent/40 w-full px-4 py-2.5 text-start transition-colors"
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    content
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </CardContent>
