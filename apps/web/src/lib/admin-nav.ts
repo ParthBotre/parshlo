@@ -1,14 +1,11 @@
-import { isDoctorActivityAuthorizedEmail } from '@parshlo/types';
-
 import type { NavSection } from '@/components/dashboard/dashboard-nav';
 
 export function buildAdminNavSections(
   roles: readonly string[],
-  userEmail?: string | null,
+  canAccessDoctorActivity = false,
 ): NavSection[] {
   const isSuperAdmin = roles.includes('SUPER_ADMIN');
   const canManageProducts = roles.some((role) => role === 'ADMIN' || role === 'SUPER_ADMIN');
-  const canAccessDoctorActivity = isDoctorActivityAuthorizedEmail(userEmail);
 
   const catalogItems = [
     { href: '/admin/buyers', label: 'Buyers', icon: 'buyers' as const },

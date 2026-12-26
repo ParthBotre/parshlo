@@ -1,24 +1,34 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { type Prisma } from '@parshlo/db';
 import {
   DOCTOR_DESIGNATION_LABELS,
   DoctorDesignation,
   formatIsoDateToDdMmYyyy,
-  isDoctorActivityAuthorizedEmail,
+  isDoctorActivityManagerEmail,
   type CreateDoctorActivityInput,
+  type DoctorActivityAccessMemberView,
+  type DoctorActivityAccessStatusView,
   type DoctorActivityAnalyticsView,
   type DoctorActivityAuditView,
   type DoctorActivityChangeView,
   type DoctorActivityDashboardView,
+  type DoctorActivityEligibleUserView,
   type DoctorActivityPeriod,
   type DoctorActivitySummaryBucket,
   type DoctorActivityView,
+  type Role,
   type UpdateDoctorActivityInput,
 } from '@parshlo/types';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const INTERNAL_ADMIN_ROLES: Role[] = ['ADMIN', 'SUPER_ADMIN', 'SALES_MANAGER'];
 
 export interface ListDoctorActivityParams {
   period?: DoctorActivityPeriod;
@@ -137,21 +147,60 @@ const ACTIVITY_INCLUDE = {
 export class DoctorActivityService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Authoritative DB-backed allowlist check. Even other SUPER_ADMIN users are
-   * denied unless their DB email matches the 4-person allowlist and is APPROVED.
-   */
-  async assertAuthorized(userId: string): Promise<{ id: string; email: string; fullName: string }> {
+  /** Non-throwing access probe used by the Admin sidebar to decide tab visibility. */
+  async getAccessStatus(userId: string): Promise<DoctorActivityAccessStatusView> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, fullName: true, accountStatus: true, deletedAt: true },
+      select: {
+        email: true,
+        accountStatus: true,
+        deletedAt: true,
+        doctorActivityAccess: { select: { revokedAt: true } },
+      },
     });
+
+    if (!user || user.deletedAt !== null || user.accountStatus !== 'APPROVED') {
+      return { canAccess: false, canManageAccess: false };
+    }
+
+    const isManager = isDoctorActivityManagerEmail(user.email);
+    const hasActiveGrant =
+      user.doctorActivityAccess !== null && user.doctorActivityAccess.revokedAt === null;
+
+    return {
+      canAccess: isManager || hasActiveGrant,
+      canManageAccess: isManager,
+    };
+  }
+
+  /**
+   * Authoritative DB-backed access check. Returns whether the caller is also an
+   * access manager (Hemant Botre or Parth Botre).
+   */
+  async assertAuthorized(
+    userId: string,
+  ): Promise<{ id: string; email: string; fullName: string; canManageAccess: boolean }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        accountStatus: true,
+        deletedAt: true,
+        doctorActivityAccess: { select: { revokedAt: true } },
+      },
+    });
+
+    const isManager = Boolean(user && isDoctorActivityManagerEmail(user.email));
+    const hasActiveGrant =
+      user?.doctorActivityAccess !== null && user?.doctorActivityAccess?.revokedAt === null;
 
     if (
       !user ||
       user.deletedAt !== null ||
       user.accountStatus !== 'APPROVED' ||
-      !isDoctorActivityAuthorizedEmail(user.email)
+      (!isManager && !hasActiveGrant)
     ) {
       throw new ForbiddenException({
         code: 'DOCTOR_ACTIVITY_FORBIDDEN',
@@ -159,14 +208,188 @@ export class DoctorActivityService {
       });
     }
 
-    return { id: user.id, email: user.email, fullName: user.fullName };
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      canManageAccess: isManager,
+    };
+  }
+
+  /** Strict check allowing only Parth Botre and Hemant Botre to manage access. */
+  async assertManager(userId: string): Promise<{ id: string; email: string; fullName: string }> {
+    const actor = await this.assertAuthorized(userId);
+    if (!actor.canManageAccess) {
+      throw new ForbiddenException({
+        code: 'DOCTOR_ACTIVITY_MANAGER_ONLY',
+        message: 'Only Parth Botre and Hemant Botre can manage Doctor Activity access.',
+      });
+    }
+    return { id: actor.id, email: actor.email, fullName: actor.fullName };
+  }
+
+  private async loadAccessLists(): Promise<{
+    accessMembers: DoctorActivityAccessMemberView[];
+    eligibleUsers: DoctorActivityEligibleUserView[];
+  }> {
+    const internalUsers = await this.prisma.user.findMany({
+      where: {
+        deletedAt: null,
+        accountStatus: 'APPROVED',
+        roles: { hasSome: INTERNAL_ADMIN_ROLES },
+      },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        roles: true,
+        doctorActivityAccess: {
+          select: {
+            grantedAt: true,
+            revokedAt: true,
+            grantedBy: { select: { fullName: true } },
+          },
+        },
+      },
+      orderBy: { fullName: 'asc' },
+    });
+
+    const accessMembers: DoctorActivityAccessMemberView[] = [];
+    const eligibleUsers: DoctorActivityEligibleUserView[] = [];
+
+    for (const u of internalUsers) {
+      const isManager = isDoctorActivityManagerEmail(u.email);
+      const hasActiveGrant =
+        u.doctorActivityAccess !== null && u.doctorActivityAccess.revokedAt === null;
+
+      if (isManager || hasActiveGrant) {
+        accessMembers.push({
+          userId: u.id,
+          fullName: u.fullName,
+          email: u.email,
+          roles: u.roles as Role[],
+          isManager,
+          canRevoke: !isManager,
+          grantedAt: u.doctorActivityAccess?.grantedAt.toISOString() ?? null,
+          grantedByName: u.doctorActivityAccess?.grantedBy?.fullName ?? null,
+        });
+      } else {
+        eligibleUsers.push({
+          userId: u.id,
+          fullName: u.fullName,
+          email: u.email,
+          roles: u.roles as Role[],
+        });
+      }
+    }
+
+    accessMembers.sort((a, b) => {
+      if (a.isManager !== b.isManager) return a.isManager ? -1 : 1;
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return { accessMembers, eligibleUsers };
+  }
+
+  async grantAccess(
+    managerUserId: string,
+    targetUserId: string,
+  ): Promise<{
+    accessMembers: DoctorActivityAccessMemberView[];
+    eligibleUsers: DoctorActivityEligibleUserView[];
+  }> {
+    await this.assertManager(managerUserId);
+
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, roles: true, accountStatus: true, deletedAt: true },
+    });
+
+    if (!target || target.deletedAt !== null || target.accountStatus !== 'APPROVED') {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'Approved team member not found.',
+      });
+    }
+
+    if (!target.roles.some((role) => INTERNAL_ADMIN_ROLES.includes(role as Role))) {
+      throw new BadRequestException({
+        code: 'INVALID_TARGET_ROLE',
+        message: 'Doctor Activity access can only be granted to internal team members.',
+      });
+    }
+
+    await this.prisma.doctorActivityAccess.upsert({
+      where: { userId: target.id },
+      create: {
+        userId: target.id,
+        grantedById: managerUserId,
+        grantedAt: new Date(),
+        revokedAt: null,
+        revokedById: null,
+      },
+      update: {
+        grantedById: managerUserId,
+        grantedAt: new Date(),
+        revokedAt: null,
+        revokedById: null,
+      },
+    });
+
+    return this.loadAccessLists();
+  }
+
+  async revokeAccess(
+    managerUserId: string,
+    targetUserId: string,
+  ): Promise<{
+    accessMembers: DoctorActivityAccessMemberView[];
+    eligibleUsers: DoctorActivityEligibleUserView[];
+  }> {
+    await this.assertManager(managerUserId);
+
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, email: true, deletedAt: true },
+    });
+
+    if (!target || target.deletedAt !== null) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'Team member not found.',
+      });
+    }
+
+    if (isDoctorActivityManagerEmail(target.email)) {
+      throw new BadRequestException({
+        code: 'CANNOT_REVOKE_MANAGER',
+        message: 'Parth Botre and Hemant Botre cannot be removed from Doctor Activity access.',
+      });
+    }
+
+    await this.prisma.doctorActivityAccess.upsert({
+      where: { userId: target.id },
+      create: {
+        userId: target.id,
+        grantedById: managerUserId,
+        grantedAt: new Date(),
+        revokedAt: new Date(),
+        revokedById: managerUserId,
+      },
+      update: {
+        revokedAt: new Date(),
+        revokedById: managerUserId,
+      },
+    });
+
+    return this.loadAccessLists();
   }
 
   async getDashboard(
     actorUserId: string,
     params: ListDoctorActivityParams = {},
   ): Promise<DoctorActivityDashboardView> {
-    await this.assertAuthorized(actorUserId);
+    const actor = await this.assertAuthorized(actorUserId);
 
     const period: DoctorActivityPeriod = params.period ?? 'month';
     const istNow = currentIstYearMonth();
@@ -330,12 +553,19 @@ export class DoctorActivityService {
       monthlyTrend,
     };
 
+    const accessLists = actor.canManageAccess
+      ? await this.loadAccessLists()
+      : { accessMembers: [], eligibleUsers: [] };
+
     return {
       activities: filteredRows.map(toView),
       analytics,
       availableRegions: Array.from(regionSet.values()).sort((a, b) => a.localeCompare(b)),
       availableDoctors: Array.from(doctorSet.values()).sort((a, b) => a.localeCompare(b)),
       availableYears: Array.from(yearSet.values()).sort((a, b) => b - a),
+      canManageAccess: actor.canManageAccess,
+      accessMembers: accessLists.accessMembers,
+      eligibleUsers: accessLists.eligibleUsers,
     };
   }
 

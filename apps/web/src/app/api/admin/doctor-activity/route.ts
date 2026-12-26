@@ -2,7 +2,6 @@ import {
   CreateDoctorActivityInputSchema,
   DoctorActivityPeriod,
   DoctorDesignation,
-  isDoctorActivityAuthorizedEmail,
 } from '@parshlo/types';
 import { NextResponse } from 'next/server';
 
@@ -19,16 +18,15 @@ function problem(status: number, code: string, detail: string): Response {
   );
 }
 
-async function requireAuthorized(): Promise<Awaited<ReturnType<typeof getSession>>> {
+async function requireAdminSession(): Promise<Awaited<ReturnType<typeof getSession>>> {
   const session = await getSession();
   if (!session) return null;
   if (!session.user.roles.some((role) => ADMIN_ROLES.has(role))) return null;
-  if (!isDoctorActivityAuthorizedEmail(session.user.email)) return null;
   return session;
 }
 
 export async function GET(req: Request): Promise<Response> {
-  const session = await requireAuthorized();
+  const session = await requireAdminSession();
   if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
 
   const url = new URL(req.url);
@@ -61,7 +59,7 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const session = await requireAuthorized();
+  const session = await requireAdminSession();
   if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
 
   const parsed = CreateDoctorActivityInputSchema.safeParse(await req.json().catch(() => null));

@@ -19,8 +19,11 @@ import {
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Stethoscope,
   Trash2,
+  UserMinus,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -169,6 +172,11 @@ export function DoctorActivityPanel({
   const [historyEntries, setHistoryEntries] = useState<DoctorActivityAuditView[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const [accessOpen, setAccessOpen] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const [accessBusy, setAccessBusy] = useState(false);
+  const [accessError, setAccessError] = useState<string | null>(null);
 
   const fetchDashboard = useCallback(
     async (opts?: {
@@ -373,6 +381,71 @@ export function DoctorActivityPanel({
     }
   };
 
+  const handleGrantAccess = async (): Promise<void> => {
+    if (!selectedUserId) return;
+    setAccessBusy(true);
+    setAccessError(null);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/admin/doctor-activity/access', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: selectedUserId }),
+      });
+      const json: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAccessError(readProblem(json, 'Could not grant access.'));
+        return;
+      }
+      const lists = json as Pick<DoctorActivityDashboardView, 'accessMembers' | 'eligibleUsers'>;
+      setData((prev) => ({
+        ...prev,
+        accessMembers: lists.accessMembers,
+        eligibleUsers: lists.eligibleUsers,
+      }));
+      setSelectedUserId('');
+      setNotice('Access granted. They can now view and edit Doctor Activity.');
+    } catch {
+      setAccessError('Network error while granting access.');
+    } finally {
+      setAccessBusy(false);
+    }
+  };
+
+  const handleRevokeAccess = async (userId: string, fullName: string): Promise<void> => {
+    if (
+      !window.confirm(
+        `Remove ${fullName}'s access to Doctor Activity?\n\nThey will immediately lose access to view and edit this section.`,
+      )
+    ) {
+      return;
+    }
+    setAccessBusy(true);
+    setAccessError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/doctor-activity/access/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+      });
+      const json: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAccessError(readProblem(json, 'Could not revoke access.'));
+        return;
+      }
+      const lists = json as Pick<DoctorActivityDashboardView, 'accessMembers' | 'eligibleUsers'>;
+      setData((prev) => ({
+        ...prev,
+        accessMembers: lists.accessMembers,
+        eligibleUsers: lists.eligibleUsers,
+      }));
+      setNotice(`Removed Doctor Activity access for ${fullName}.`);
+    } catch {
+      setAccessError('Network error while revoking access.');
+    } finally {
+      setAccessBusy(false);
+    }
+  };
+
   const maxMonthlyPaise = useMemo(
     () => data.analytics.monthlyTrend.reduce((m, r) => Math.max(m, r.totalPaise), 0),
     [data.analytics.monthlyTrend],
@@ -412,24 +485,153 @@ export function DoctorActivityPanel({
           </span>
         </div>
 
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => (formOpen && !editing ? setFormOpen(false) : openCreateForm())}
-        >
-          {formOpen && !editing ? (
-            <>
-              <X className="me-1.5 h-4 w-4" aria-hidden="true" />
-              Close form
-            </>
-          ) : (
-            <>
-              <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
-              Log activity
-            </>
-          )}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {data.canManageAccess ? (
+            <Button
+              type="button"
+              variant={accessOpen ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => {
+                setAccessOpen((v) => !v);
+                setAccessError(null);
+              }}
+            >
+              <ShieldCheck className="me-1.5 h-4 w-4" aria-hidden="true" />
+              Manage access
+              <Badge variant="secondary" className="ms-2 px-1.5 py-0 text-[10px] tabular-nums">
+                {data.accessMembers.length}
+              </Badge>
+            </Button>
+          ) : null}
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => (formOpen && !editing ? setFormOpen(false) : openCreateForm())}
+          >
+            {formOpen && !editing ? (
+              <>
+                <X className="me-1.5 h-4 w-4" aria-hidden="true" />
+                Close form
+              </>
+            ) : (
+              <>
+                <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
+                Log activity
+              </>
+            )}
+          </Button>
+        </div>
       </div>
+
+      {/* Owner-only Manage Access panel (Parth Botre & Hemant Botre only) */}
+      {data.canManageAccess && accessOpen ? (
+        <Card className="border-primary/30 overflow-hidden">
+          <CardContent className="p-5 sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-semibold tracking-tight">
+                  Doctor Activity access control
+                </h2>
+                <p className="text-muted-foreground mt-0.5 text-xs">
+                  Only Parth Botre and Hemant Botre can control who can view and edit this section.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setAccessOpen(false)}
+                aria-label="Close access panel"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+
+            {accessError ? (
+              <div className="mb-4">
+                <AdminNotice tone="error" title="Access update failed">
+                  {accessError}
+                </AdminNotice>
+              </div>
+            ) : null}
+
+            <div className="border-border/60 divide-border/50 divide-y rounded-xl border">
+              {data.accessMembers.map((member) => (
+                <div
+                  key={member.userId}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{member.fullName}</span>
+                      {member.isManager ? (
+                        <Badge variant="default" className="text-[10px]">
+                          Owner · can manage access
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Can view &amp; edit
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      {member.email}
+                      {member.grantedByName && member.grantedAt
+                        ? ` · Granted by ${member.grantedByName} on ${formatIsoDateToDdMmYyyy(member.grantedAt)}`
+                        : ''}
+                    </p>
+                  </div>
+
+                  {member.canRevoke ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={accessBusy}
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => void handleRevokeAccess(member.userId, member.fullName)}
+                    >
+                      <UserMinus className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      Remove access
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Select team member to grant access"
+                value={selectedUserId}
+                onChange={(e) => setSelectedUserId(e.target.value)}
+                disabled={accessBusy || data.eligibleUsers.length === 0}
+                className="border-input bg-background h-9 min-w-[220px] flex-1 rounded-lg border px-3 text-xs outline-none sm:max-w-sm"
+              >
+                <option value="">
+                  {data.eligibleUsers.length === 0
+                    ? 'All internal team members already have access'
+                    : 'Select team member to grant access…'}
+                </option>
+                {data.eligibleUsers.map((u) => (
+                  <option key={u.userId} value={u.userId}>
+                    {u.fullName} ({u.email})
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                disabled={accessBusy || !selectedUserId}
+                onClick={() => void handleGrantAccess()}
+              >
+                <UserPlus className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Grant access
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {notice ? (
         <AdminNotice tone="info" title="Saved">

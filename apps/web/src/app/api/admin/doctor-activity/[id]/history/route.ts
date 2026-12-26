@@ -1,4 +1,3 @@
-import { isDoctorActivityAuthorizedEmail } from '@parshlo/types';
 import { NextResponse } from 'next/server';
 
 import { getDoctorActivityHistory } from '@/lib/api/doctor-activity';
@@ -19,11 +18,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const session = await getSession();
-  if (
-    !session ||
-    !session.user.roles.some((role) => ADMIN_ROLES.has(role)) ||
-    !isDoctorActivityAuthorizedEmail(session.user.email)
-  ) {
+  if (!session?.user.roles.some((role) => ADMIN_ROLES.has(role))) {
     return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
   }
 

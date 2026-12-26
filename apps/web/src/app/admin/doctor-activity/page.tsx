@@ -1,4 +1,3 @@
-import { isDoctorActivityAuthorizedEmail } from '@parshlo/types';
 import { Lock } from 'lucide-react';
 import { type Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -24,7 +23,25 @@ export default async function DoctorActivityPage(): Promise<JSX.Element> {
     redirect('/auth/sign-in?next=/admin/doctor-activity');
   }
 
-  if (!isDoctorActivityAuthorizedEmail(session.user.email)) {
+  let initialData: Awaited<ReturnType<typeof getDoctorActivityDashboard>> | null = null;
+  let error: string | null = null;
+  let forbidden = false;
+
+  try {
+    initialData = await getDoctorActivityDashboard(session.accessToken, { period: 'month' });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      if (err.status === 403) {
+        forbidden = true;
+      } else {
+        error = err.problem.detail ?? err.problem.title;
+      }
+    } else {
+      throw err;
+    }
+  }
+
+  if (forbidden) {
     return (
       <div className="space-y-6">
         <AdminPageHeader
@@ -33,23 +50,11 @@ export default async function DoctorActivityPage(): Promise<JSX.Element> {
           description="Private activity log and spend analytics."
         />
         <AdminNotice tone="warning" title="Access restricted">
-          Only authorized team members can view or edit Doctor Activity records.
+          Only authorized team members can view or edit Doctor Activity records. Contact Parth Botre
+          or Hemant Botre to request access.
         </AdminNotice>
       </div>
     );
-  }
-
-  let initialData: Awaited<ReturnType<typeof getDoctorActivityDashboard>> | null = null;
-  let error: string | null = null;
-
-  try {
-    initialData = await getDoctorActivityDashboard(session.accessToken, { period: 'month' });
-  } catch (err) {
-    if (err instanceof ApiError) {
-      error = err.problem.detail ?? err.problem.title;
-    } else {
-      throw err;
-    }
   }
 
   return (
@@ -61,7 +66,7 @@ export default async function DoctorActivityPage(): Promise<JSX.Element> {
         badge={
           <Badge variant="secondary" className="gap-1 text-[11px] font-semibold">
             <Lock className="h-3 w-3" aria-hidden="true" />
-            Private · 4 authorized users
+            Private · access managed by owners
           </Badge>
         }
       />

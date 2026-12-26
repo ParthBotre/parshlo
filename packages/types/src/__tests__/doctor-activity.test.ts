@@ -4,12 +4,13 @@ import {
   CreateDoctorActivityInputSchema,
   formatIsoDateToDdMmYyyy,
   isDoctorActivityAuthorizedEmail,
+  isDoctorActivityManagerEmail,
   parseDdMmYyyyToIso,
   UpdateDoctorActivityInputSchema,
 } from '../doctor-activity.js';
 
 describe('doctor-activity types & helpers', () => {
-  it('authorizes only the 4 designated accounts (case-insensitive)', () => {
+  it('authorizes only the 4 default accounts and 2 managers (case-insensitive)', () => {
     expect(isDoctorActivityAuthorizedEmail('domkar.parshlopharma@gmail.com')).toBe(true);
     expect(isDoctorActivityAuthorizedEmail('DOMKAR.PARSHLOPHARMA@GMAIL.COM')).toBe(true);
     expect(isDoctorActivityAuthorizedEmail('karbhariss@gmail.com')).toBe(true);
@@ -20,7 +21,12 @@ describe('doctor-activity types & helpers', () => {
     expect(isDoctorActivityAuthorizedEmail('omkar.parshlopharma@gmail.com')).toBe(false);
     expect(isDoctorActivityAuthorizedEmail('')).toBe(false);
     expect(isDoctorActivityAuthorizedEmail(null)).toBe(false);
-    expect(isDoctorActivityAuthorizedEmail(undefined)).toBe(false);
+
+    expect(isDoctorActivityManagerEmail('hemantbotre@gmail.com')).toBe(true);
+    expect(isDoctorActivityManagerEmail('parthbotre.51@gmail.com')).toBe(true);
+    expect(isDoctorActivityManagerEmail('domkar.parshlopharma@gmail.com')).toBe(false);
+    expect(isDoctorActivityManagerEmail('karbhariss@gmail.com')).toBe(false);
+    expect(isDoctorActivityManagerEmail('other@parshlo.com')).toBe(false);
   });
 
   it('parses and formats dd/mm/yyyy dates strictly', () => {

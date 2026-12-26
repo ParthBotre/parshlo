@@ -1,6 +1,9 @@
 import {
+  DoctorActivityAccessMemberView,
+  DoctorActivityAccessStatusView,
   DoctorActivityAuditView,
   DoctorActivityDashboardView,
+  DoctorActivityEligibleUserView,
   DoctorActivityView,
   type CreateDoctorActivityInput,
   type DoctorActivityPeriod,
@@ -12,6 +15,10 @@ import { z } from 'zod';
 import { apiCall, type ApiCallOptions } from '../api-client';
 
 const AuditListSchema = z.array(DoctorActivityAuditView);
+const AccessListsSchema = z.object({
+  accessMembers: z.array(DoctorActivityAccessMemberView),
+  eligibleUsers: z.array(DoctorActivityEligibleUserView),
+});
 
 export interface DoctorActivityQuery {
   period?: DoctorActivityPeriod;
@@ -20,6 +27,18 @@ export interface DoctorActivityQuery {
   region?: string;
   designation?: DoctorDesignation;
   q?: string;
+}
+
+export function getDoctorActivityAccessStatus(
+  accessToken: string,
+  options: Pick<ApiCallOptions, 'next' | 'cache' | 'baseUrl'> = {},
+): Promise<DoctorActivityAccessStatusView> {
+  return apiCall('/v1/admin/doctor-activity/me', DoctorActivityAccessStatusView, {
+    method: 'GET',
+    accessToken,
+    cache: 'no-store',
+    ...options,
+  });
 }
 
 export function getDoctorActivityDashboard(
@@ -94,4 +113,33 @@ export function getDoctorActivityHistory(
     cache: 'no-store',
     ...options,
   });
+}
+
+export function grantDoctorActivityAccess(
+  accessToken: string,
+  userId: string,
+  options: Pick<ApiCallOptions, 'baseUrl'> = {},
+): Promise<z.infer<typeof AccessListsSchema>> {
+  return apiCall('/v1/admin/doctor-activity/access', AccessListsSchema, {
+    method: 'POST',
+    accessToken,
+    body: { userId },
+    ...options,
+  });
+}
+
+export function revokeDoctorActivityAccess(
+  accessToken: string,
+  userId: string,
+  options: Pick<ApiCallOptions, 'baseUrl'> = {},
+): Promise<z.infer<typeof AccessListsSchema>> {
+  return apiCall(
+    `/v1/admin/doctor-activity/access/${encodeURIComponent(userId)}`,
+    AccessListsSchema,
+    {
+      method: 'DELETE',
+      accessToken,
+      ...options,
+    },
+  );
 }

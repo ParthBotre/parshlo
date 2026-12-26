@@ -1,24 +1,39 @@
 import { z } from 'zod';
 
+import { Role } from './auth.js';
 import { EntityId, IsoDateString } from './common.js';
 
 /**
- * Strict, single-source-of-truth allowlist for the private Doctor Activity module.
- * Only these 4 verified accounts may see, read, create, edit, or delete records —
- * enforced authoritatively on the API (against the DB User email) AND in the web UI.
+ * Permanent owners/managers who can ALWAYS view Doctor Activity AND grant/revoke
+ * access for other internal team members right inside the Doctor Activity window.
  */
-export const DOCTOR_ACTIVITY_ALLOWED_EMAILS = [
+export const DOCTOR_ACTIVITY_MANAGER_EMAILS = [
+  'hemantbotre@gmail.com', // Hemant Botre
+  'parthbotre.51@gmail.com', // Parth Botre
+] as const;
+
+/**
+ * Initial default members seeded into DoctorActivityAccess by the migration.
+ * Runtime access checks use the DB table + DOCTOR_ACTIVITY_MANAGER_EMAILS.
+ */
+export const DOCTOR_ACTIVITY_DEFAULT_EMAILS = [
   'domkar.parshlopharma@gmail.com', // Omkar Doiphode
   'karbhariss@gmail.com', // Somesh Karbhari
   'hemantbotre@gmail.com', // Hemant Botre
   'parthbotre.51@gmail.com', // Parth Botre
 ] as const;
 
-const ALLOWED_EMAIL_SET = new Set<string>(DOCTOR_ACTIVITY_ALLOWED_EMAILS);
+const MANAGER_EMAIL_SET = new Set<string>(DOCTOR_ACTIVITY_MANAGER_EMAILS);
+const DEFAULT_EMAIL_SET = new Set<string>(DOCTOR_ACTIVITY_DEFAULT_EMAILS);
+
+export function isDoctorActivityManagerEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return MANAGER_EMAIL_SET.has(email.trim().toLowerCase());
+}
 
 export function isDoctorActivityAuthorizedEmail(email: string | null | undefined): boolean {
   if (!email) return false;
-  return ALLOWED_EMAIL_SET.has(email.trim().toLowerCase());
+  return DEFAULT_EMAIL_SET.has(email.trim().toLowerCase());
 }
 
 export const DoctorDesignation = z.enum(['ORTHO', 'GYNAEC', 'GP', 'OTHERS']);
@@ -115,6 +130,37 @@ export const UpdateDoctorActivityInputSchema = z
   });
 export type UpdateDoctorActivityInput = z.infer<typeof UpdateDoctorActivityInputSchema>;
 
+export const GrantDoctorActivityAccessInputSchema = z.object({
+  userId: EntityId,
+});
+export type GrantDoctorActivityAccessInput = z.infer<typeof GrantDoctorActivityAccessInputSchema>;
+
+export const DoctorActivityAccessStatusView = z.object({
+  canAccess: z.boolean(),
+  canManageAccess: z.boolean(),
+});
+export type DoctorActivityAccessStatusView = z.infer<typeof DoctorActivityAccessStatusView>;
+
+export const DoctorActivityAccessMemberView = z.object({
+  userId: EntityId,
+  fullName: z.string(),
+  email: z.string().email(),
+  roles: z.array(Role),
+  isManager: z.boolean(),
+  canRevoke: z.boolean(),
+  grantedAt: IsoDateString.nullable(),
+  grantedByName: z.string().nullable(),
+});
+export type DoctorActivityAccessMemberView = z.infer<typeof DoctorActivityAccessMemberView>;
+
+export const DoctorActivityEligibleUserView = z.object({
+  userId: EntityId,
+  fullName: z.string(),
+  email: z.string().email(),
+  roles: z.array(Role),
+});
+export type DoctorActivityEligibleUserView = z.infer<typeof DoctorActivityEligibleUserView>;
+
 export const DoctorActivityActorView = z.object({
   id: EntityId,
   fullName: z.string(),
@@ -195,5 +241,8 @@ export const DoctorActivityDashboardView = z.object({
   availableRegions: z.array(z.string()),
   availableDoctors: z.array(z.string()),
   availableYears: z.array(z.number().int()),
+  canManageAccess: z.boolean(),
+  accessMembers: z.array(DoctorActivityAccessMemberView),
+  eligibleUsers: z.array(DoctorActivityEligibleUserView),
 });
 export type DoctorActivityDashboardView = z.infer<typeof DoctorActivityDashboardView>;

@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 import { type PrismaService } from '../prisma/prisma.service.js';
 
@@ -13,7 +13,9 @@ function makePrisma(overrides: Record<string, unknown> = {}): PrismaService {
         fullName: 'Parth Botre',
         accountStatus: 'APPROVED',
         deletedAt: null,
+        doctorActivityAccess: { revokedAt: null },
       }),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     doctorActivity: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -26,6 +28,9 @@ function makePrisma(overrides: Record<string, unknown> = {}): PrismaService {
       create: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
     },
+    doctorActivityAccess: {
+      upsert: jest.fn().mockResolvedValue({}),
+    },
     $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn(prismaMockRef.current),
     ),
@@ -36,7 +41,7 @@ function makePrisma(overrides: Record<string, unknown> = {}): PrismaService {
 const prismaMockRef: { current: PrismaService | null } = { current: null };
 
 describe('DoctorActivityService', () => {
-  it('blocks non-allowlisted users even if approved', async () => {
+  it('blocks non-authorized users even if approved', async () => {
     const prisma = makePrisma({
       user: {
         findUnique: jest.fn().mockResolvedValue({
@@ -45,7 +50,9 @@ describe('DoctorActivityService', () => {
           fullName: 'Other Admin',
           accountStatus: 'APPROVED',
           deletedAt: null,
+          doctorActivityAccess: null,
         }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
     });
     const service = new DoctorActivityService(prisma);
@@ -53,21 +60,116 @@ describe('DoctorActivityService', () => {
     await expect(service.getDashboard('u-other')).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('blocks allowlisted emails if account is suspended or deleted', async () => {
+  it('blocks revoked members from viewing', async () => {
     const prisma = makePrisma({
       user: {
         findUnique: jest.fn().mockResolvedValue({
-          id: 'u-parth',
-          email: 'parthbotre.51@gmail.com',
-          fullName: 'Parth Botre',
-          accountStatus: 'SUSPENDED',
+          id: 'u-omkar',
+          email: 'domkar.parshlopharma@gmail.com',
+          fullName: 'Omkar Doiphode',
+          accountStatus: 'APPROVED',
           deletedAt: null,
+          doctorActivityAccess: { revokedAt: new Date('2026-12-26T00:00:00.000Z') },
         }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
     });
     const service = new DoctorActivityService(prisma);
 
-    await expect(service.getDashboard('u-parth')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.getDashboard('u-omkar')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.getAccessStatus('u-omkar')).resolves.toEqual({
+      canAccess: false,
+      canManageAccess: false,
+    });
+  });
+
+  it('allows non-manager members to view activities but blocks them from managing access', async () => {
+    const prisma = makePrisma({
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'u-omkar',
+          email: 'domkar.parshlopharma@gmail.com',
+          fullName: 'Omkar Doiphode',
+          accountStatus: 'APPROVED',
+          deletedAt: null,
+          doctorActivityAccess: { revokedAt: null },
+        }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+    });
+    const service = new DoctorActivityService(prisma);
+
+    const dashboard = await service.getDashboard('u-omkar');
+    expect(dashboard.canManageAccess).toBe(false);
+    await expect(service.grantAccess('u-omkar', 'u-new')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(service.revokeAccess('u-omkar', 'u-new')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('prevents managers from revoking Parth Botre or Hemant Botre', async () => {
+    const prisma = makePrisma({
+      user: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: 'u-parth',
+            email: 'parthbotre.51@gmail.com',
+            fullName: 'Parth Botre',
+            accountStatus: 'APPROVED',
+            deletedAt: null,
+            doctorActivityAccess: { revokedAt: null },
+          })
+          .mockResolvedValueOnce({
+            id: 'u-hemant',
+            email: 'hemantbotre@gmail.com',
+            deletedAt: null,
+          }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+    });
+    const service = new DoctorActivityService(prisma);
+
+    await expect(service.revokeAccess('u-parth', 'u-hemant')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('allows Parth/Hemant to grant and revoke access for internal users', async () => {
+    const upsert = jest.fn().mockResolvedValue({});
+    const prisma = makePrisma({
+      user: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: 'u-hemant',
+            email: 'hemantbotre@gmail.com',
+            fullName: 'Hemant Botre',
+            accountStatus: 'APPROVED',
+            deletedAt: null,
+            doctorActivityAccess: { revokedAt: null },
+          })
+          .mockResolvedValueOnce({
+            id: 'u-emp',
+            roles: ['SALES_MANAGER'],
+            accountStatus: 'APPROVED',
+            deletedAt: null,
+          }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      doctorActivityAccess: { upsert },
+    });
+    const service = new DoctorActivityService(prisma);
+
+    await service.grantAccess('u-hemant', 'u-emp');
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'u-emp' },
+        update: expect.objectContaining({ revokedAt: null, grantedById: 'u-hemant' }),
+      }),
+    );
   });
 
   it('aggregates analytics across doctor, region, designation, and all-time totals', async () => {
@@ -115,6 +217,7 @@ describe('DoctorActivityService', () => {
     expect(result.analytics.activityCount).toBe(2);
     expect(result.analytics.uniqueDoctors).toBe(1);
     expect(result.analytics.activeRegions).toBe(1);
+    expect(result.canManageAccess).toBe(true);
     expect(result.analytics.byDoctor[0]).toMatchObject({ count: 2, totalPaise: 800000 });
     expect(result.analytics.byDesignation.find((b) => b.key === 'ORTHO')?.totalPaise).toBe(500000);
     expect(result.analytics.byDesignation.find((b) => b.key === 'GYNAEC')?.totalPaise).toBe(300000);

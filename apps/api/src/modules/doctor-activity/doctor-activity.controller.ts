@@ -16,9 +16,11 @@ import {
   CreateDoctorActivityInputSchema,
   DoctorActivityPeriod,
   DoctorDesignation,
+  GrantDoctorActivityAccessInputSchema,
   UpdateDoctorActivityInputSchema,
   type AuthPrincipal,
   type CreateDoctorActivityInput,
+  type GrantDoctorActivityAccessInput,
   type UpdateDoctorActivityInput,
 } from '@parshlo/types';
 
@@ -36,6 +38,13 @@ import { DoctorActivityService } from './doctor-activity.service.js';
 @Controller('admin/doctor-activity')
 export class DoctorActivityController {
   constructor(private readonly service: DoctorActivityService) {}
+
+  @Get('me')
+  accessStatus(
+    @CurrentUser() user: AuthPrincipal,
+  ): ReturnType<DoctorActivityService['getAccessStatus']> {
+    return this.service.getAccessStatus(user.userId);
+  }
 
   @ApiQuery({ name: 'period', required: false, enum: ['month', 'year', 'all'] })
   @ApiQuery({ name: 'year', required: false })
@@ -92,6 +101,29 @@ export class DoctorActivityController {
       designation: parsedDesignation?.data,
       q,
     });
+  }
+
+  @Post('access')
+  @HttpCode(200)
+  @Throttle(THROTTLE_MUTATION)
+  @Audit({ action: 'doctor_activity.access_grant', resource: 'DoctorActivityAccess' })
+  grantAccess(
+    @CurrentUser() user: AuthPrincipal,
+    @Body(new ZodValidationPipe(GrantDoctorActivityAccessInputSchema))
+    body: GrantDoctorActivityAccessInput,
+  ): ReturnType<DoctorActivityService['grantAccess']> {
+    return this.service.grantAccess(user.userId, body.userId);
+  }
+
+  @Delete('access/:userId')
+  @HttpCode(200)
+  @Throttle(THROTTLE_MUTATION)
+  @Audit({ action: 'doctor_activity.access_revoke', resource: 'DoctorActivityAccess' })
+  revokeAccess(
+    @CurrentUser() user: AuthPrincipal,
+    @Param('userId') targetUserId: string,
+  ): ReturnType<DoctorActivityService['revokeAccess']> {
+    return this.service.revokeAccess(user.userId, targetUserId);
   }
 
   @Get(':id/history')
