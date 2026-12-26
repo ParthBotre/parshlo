@@ -50,7 +50,11 @@ export class DoctorActivityController {
   @ApiQuery({ name: 'year', required: false })
   @ApiQuery({ name: 'month', required: false })
   @ApiQuery({ name: 'region', required: false })
-  @ApiQuery({ name: 'designation', required: false, enum: ['ORTHO', 'GYNAEC', 'GP', 'OTHERS'] })
+  @ApiQuery({
+    name: 'designation',
+    required: false,
+    enum: ['ORTHO', 'GYNAEC', 'GP', 'PHYSICIAN', 'OTHERS'],
+  })
   @ApiQuery({ name: 'q', required: false })
   @Get()
   dashboard(

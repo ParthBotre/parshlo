@@ -54,6 +54,16 @@ describe('doctor-activity types & helpers', () => {
       CreateDoctorActivityInputSchema.safeParse({
         doctorName: 'Dr. Mehta',
         region: 'Pune',
+        designation: 'PHYSICIAN',
+        amountPaise: 250000,
+        activityDate: '2026-12-26',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CreateDoctorActivityInputSchema.safeParse({
+        doctorName: 'Dr. Mehta',
+        region: 'Pune',
         designation: 'CARDIO',
         amountPaise: 250000,
         activityDate: '2026-12-26',

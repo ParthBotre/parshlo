@@ -27,7 +27,7 @@ async function requireAdminSession(): Promise<Awaited<ReturnType<typeof getSessi
 
 export async function GET(req: Request): Promise<Response> {
   const session = await requireAdminSession();
-  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
+  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to DRx.');
 
   const url = new URL(req.url);
   const periodRaw = url.searchParams.get('period');
@@ -60,7 +60,7 @@ export async function GET(req: Request): Promise<Response> {
 
 export async function POST(req: Request): Promise<Response> {
   const session = await requireAdminSession();
-  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
+  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to DRx.');
 
   const parsed = CreateDoctorActivityInputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
