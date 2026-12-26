@@ -7,6 +7,7 @@ import Link from 'next/link';
 
 import { ProductImage } from '@/components/product-image';
 import { SpotlightSlideshow } from '@/components/spotlight-slideshow';
+import { getPublicProductComposition } from '@/lib/featured-products';
 
 interface HomeShowcaseProps {
   spotlight: PublicProductView[];
@@ -62,7 +63,7 @@ export function HomeShowcase({ spotlight, productCount }: HomeShowcaseProps): JS
                     {product.name}
                   </h3>
                   <p className="text-muted-foreground mt-2 line-clamp-2 max-w-md text-balance text-sm leading-6">
-                    {product.composition || product.description}
+                    {getPublicProductComposition(product) || product.description}
                   </p>
                   <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#176b56] group-hover:underline dark:text-teal-200">
                     Explore <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

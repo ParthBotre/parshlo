@@ -21,15 +21,6 @@ export const metadata: Metadata = {
   },
   description: site.description,
   applicationName: site.name,
-  keywords: [
-    'pharmaceutical wholesale',
-    'B2B medicines',
-    'pharmacy distributor',
-    'FSSAI',
-    'CDSCO',
-    'GST invoicing',
-    'India pharma',
-  ],
   authors: [{ name: site.name }],
   openGraph: {
     type: 'website',

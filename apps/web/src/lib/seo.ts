@@ -1,6 +1,6 @@
 import { type PublicProductView } from '@parshlo/types';
 
-import { PUBLIC_VISIBLE_PRODUCT_SLUGS } from '@/lib/featured-products';
+import { getPublicProductComposition, PUBLIC_VISIBLE_PRODUCT_SLUGS } from '@/lib/featured-products';
 import { site } from '@/lib/site';
 
 const CURATED_SLUG_SET = new Set<string>(PUBLIC_VISIBLE_PRODUCT_SLUGS);
@@ -77,12 +77,11 @@ export function buildOrganizationJsonLd(): Record<string, unknown> {
  */
 export function buildProductMetaDescription(product: PublicProductView): string {
   const parts: string[] = [];
-  const headline = [product.name, product.strength].filter(Boolean).join(' ').trim();
+  const composition = getPublicProductComposition(product);
+  const headline = product.name.trim();
   if (headline) parts.push(headline);
-  if (product.composition.trim()) parts.push(product.composition.trim());
-  const formatParts = [product.form, product.packaging].filter((v) => v.trim().length > 0);
-  if (formatParts.length > 0) parts.push(formatParts.join(' · '));
-  parts.push(`Supplied by ${site.name} for verified B2B pharma partners in India.`);
+  if (composition) parts.push(composition);
+  parts.push(`Supplied by ${site.name} for verified B2B partners in India.`);
   return parts.join(' — ').slice(0, 160);
 }
 

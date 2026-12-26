@@ -76,10 +76,11 @@ describe('seo helpers', () => {
     expect(httpOnly).not.toHaveProperty('image');
   });
 
-  it('builds concise public-only product meta descriptions capped at 160 chars', () => {
-    const desc = buildProductMetaDescription(makeProduct());
+  it('builds concise public-only product meta descriptions using verified compositions', () => {
+    const desc = buildProductMetaDescription(makeProduct({ composition: 'DYDROGESTERON' }));
     expect(desc).toContain('NIDDYDRO - 10');
-    expect(desc).toContain('Dydrogesterone 10 mg');
+    expect(desc).toContain('Dydrogesterone Tablets IP 10 mg');
+    expect(desc).not.toContain('DYDROGESTERON');
     expect(desc).toContain('Parshlo');
     expect(desc.length).toBeLessThanOrEqual(160);
     expect(desc).not.toContain('internal-db-id-123');

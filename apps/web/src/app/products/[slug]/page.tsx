@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { getPublicProduct } from '@/lib/api/products';
 import { ApiError } from '@/lib/api-client';
+import { getPublicProductComposition } from '@/lib/featured-products';
 import {
   buildCanonicalUrl,
   buildProductJsonLd,
@@ -66,6 +67,7 @@ export default async function ProductDetailPage({ params }: PageProps): Promise<
     throw err;
   }
 
+  const composition = getPublicProductComposition(product);
   const showStructuredData = product.status === 'ACTIVE' && isPubliclyCuratedSlug(product.slug);
 
   return (
@@ -83,7 +85,7 @@ export default async function ProductDetailPage({ params }: PageProps): Promise<
           <div className="ring-brand-200/60 aspect-square w-full overflow-hidden rounded-2xl ring-1">
             <ProductImage
               slug={product.slug}
-              alt={product.name}
+              alt={composition ? `${product.name} — ${composition}` : product.name}
               imageUrls={product.imageUrls}
               className="h-full w-full"
               iconClassName="h-24 w-24"
@@ -99,8 +101,9 @@ export default async function ProductDetailPage({ params }: PageProps): Promise<
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
+            {composition ? <Field label="Composition" value={composition} value2 /> : null}
             <Field label="Form" value={product.form} />
-            <Field label="Packaging" value={product.packaging} value2 />
+            <Field label="Packaging" value={product.packaging} />
             <Field label="Products Marketed By" value={product.manufacturer} value2 />
           </div>
 
