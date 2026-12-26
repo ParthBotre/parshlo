@@ -3,7 +3,7 @@ import { type Metadata } from 'next';
 import { HomeShowcase } from '@/components/home-showcase';
 import { listPublicProducts } from '@/lib/api/products';
 import { ApiError } from '@/lib/api-client';
-import { latestProducts } from '@/lib/latest-products';
+import { selectOrderedPublicProducts } from '@/lib/featured-products';
 
 export const metadata: Metadata = {
   title: 'Product Spotlight',
@@ -22,12 +22,7 @@ export default async function HomePage(): Promise<JSX.Element> {
     if (!(error instanceof ApiError) && !(error instanceof TypeError)) throw error;
   }
 
-  const activeProducts = products.filter((product) => product.status === 'ACTIVE');
+  const spotlightProducts = selectOrderedPublicProducts(products);
 
-  return (
-    <HomeShowcase
-      spotlight={latestProducts(activeProducts, activeProducts.length)}
-      productCount={activeProducts.length}
-    />
-  );
+  return <HomeShowcase spotlight={spotlightProducts} productCount={spotlightProducts.length} />;
 }

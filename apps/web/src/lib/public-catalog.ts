@@ -17,6 +17,7 @@ export interface PublicCatalogFilterOptions {
   category: string;
   rxOnly: boolean;
   sort: CatalogSortOption;
+  preserveFeaturedOrder?: boolean;
 }
 
 const FORM_METADATA: Record<ProductForm, { label: string; pluralLabel: string }> = {
@@ -91,7 +92,7 @@ export function filterAndSortPublicProducts(
   });
 
   if (options.sort === 'featured') {
-    return latestProducts(filtered, filtered.length);
+    return options.preserveFeaturedOrder ? filtered : latestProducts(filtered, filtered.length);
   }
 
   return [...filtered].sort((a, b) =>
