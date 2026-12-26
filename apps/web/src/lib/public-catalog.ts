@@ -85,7 +85,7 @@ export function filterAndSortPublicProducts(
     if (needle.length > 0) {
       const composition = getPublicProductComposition(product);
       const haystack =
-        `${product.name} ${composition} ${product.composition} ${product.category} ${product.packaging} ${formatProductForm(product.form)}`.toLowerCase();
+        `${product.name} ${composition} ${product.category} ${product.packaging} ${formatProductForm(product.form)}`.toLowerCase();
       if (!haystack.includes(needle)) {
         return false;
       }
