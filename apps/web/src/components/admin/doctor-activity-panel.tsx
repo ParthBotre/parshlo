@@ -119,9 +119,63 @@ function readProblem(json: unknown, fallback: string): string {
   return fallback;
 }
 
+const ACTIVITY_STATES = ['Maharashtra', 'Goa'] as const;
+type ActivityState = (typeof ACTIVITY_STATES)[number];
+
+const MAHARASHTRA_CITIES = [
+  'Pune',
+  'PCMC',
+  'Kolhapur',
+  'Dapoli',
+  'Solapur',
+  'Beed',
+  'Aurangabad',
+  'Satara',
+  'Parbhani',
+  'Mumbai',
+  'Navi Mumbai',
+  'Thane',
+  'Nagpur',
+  'Nashik',
+  'Ahmednagar',
+  'Sangli',
+  'Ratnagiri',
+  'Latur',
+  'Nanded',
+  'Jalgaon',
+  'Amravati',
+  'Akola',
+  'Ichalkaranji',
+  'Karad',
+  'Baramati',
+  'Chiplun',
+  'Wardha',
+  'Chandrapur',
+  'Panvel',
+  'Kalyan-Dombivli',
+] as const;
+
+function parseStoredRegion(region: string): { state: ActivityState; city: string } {
+  const trimmed = region.trim();
+  if (trimmed.toLowerCase() === 'goa') {
+    return { state: 'Goa', city: '' };
+  }
+  const mhSuffix = /,\s*maharashtra$/i;
+  if (mhSuffix.test(trimmed)) {
+    return { state: 'Maharashtra', city: trimmed.replace(mhSuffix, '').trim() };
+  }
+  return { state: 'Maharashtra', city: trimmed };
+}
+
+function formatRegionForSave(state: ActivityState, city: string): string {
+  if (state === 'Goa') return 'Goa';
+  return `${city.trim()}, Maharashtra`;
+}
+
 interface FormState {
   doctorName: string;
-  region: string;
+  state: ActivityState;
+  city: string;
   designation: DoctorDesignation;
   amountRupees: string;
   activityDate: string; // dd/mm/yyyy
@@ -131,7 +185,8 @@ interface FormState {
 function emptyForm(): FormState {
   return {
     doctorName: '',
-    region: '',
+    state: 'Maharashtra',
+    city: '',
     designation: 'ORTHO',
     amountRupees: '',
     activityDate: todayDdMmYyyy(),
@@ -255,9 +310,11 @@ export function DoctorActivityPanel({
   const openEditForm = (row: DoctorActivityView): void => {
     setEditing(row);
     const rupeeNum = row.amountPaise / 100;
+    const parsedRegion = parseStoredRegion(row.region);
     setForm({
       doctorName: row.doctorName,
-      region: row.region,
+      state: parsedRegion.state,
+      city: parsedRegion.city,
       designation: row.designation,
       amountRupees: rupeeNum % 1 === 0 ? String(rupeeNum) : rupeeNum.toFixed(2),
       activityDate: formatIsoDateToDdMmYyyy(row.activityDate),
@@ -274,7 +331,8 @@ export function DoctorActivityPanel({
     setFormError(null);
 
     const doctorName = form.doctorName.trim();
-    const region = form.region.trim();
+    const city = form.city.trim();
+    const region = formatRegionForSave(form.state, city);
     const amountPaise = parseRupeesToPaise(form.amountRupees);
     const isoDate = parseDdMmYyyyToIso(form.activityDate);
 
@@ -282,8 +340,8 @@ export function DoctorActivityPanel({
       setFormError('Please enter the doctor name.');
       return;
     }
-    if (region.length < 2) {
-      setFormError('Please enter the region.');
+    if (form.state === 'Maharashtra' && city.length < 2) {
+      setFormError('Please enter or select a city in Maharashtra.');
       return;
     }
     if (!amountPaise) {
@@ -445,6 +503,21 @@ export function DoctorActivityPanel({
       setAccessBusy(false);
     }
   };
+
+  const citySuggestions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const c of MAHARASHTRA_CITIES) {
+      seen.set(c.toLowerCase(), c);
+    }
+    for (const reg of data.availableRegions) {
+      const parsed = parseStoredRegion(reg);
+      if (parsed.state === 'Maharashtra' && parsed.city) {
+        const key = parsed.city.toLowerCase();
+        if (!seen.has(key)) seen.set(key, parsed.city);
+      }
+    }
+    return Array.from(seen.values());
+  }, [data.availableRegions]);
 
   const maxMonthlyPaise = useMemo(
     () => data.analytics.monthlyTrend.reduce((m, r) => Math.max(m, r.totalPaise), 0),
@@ -707,26 +780,61 @@ export function DoctorActivityPanel({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="da-region" className="text-xs font-medium">
-                    Region <span className="text-destructive">*</span>
+                  <label htmlFor="da-state" className="text-xs font-medium">
+                    State <span className="text-destructive">*</span>
                   </label>
-                  <input
-                    id="da-region"
-                    list={regionListId}
-                    type="text"
+                  <select
+                    id="da-state"
                     required
-                    maxLength={120}
-                    placeholder="e.g. Pune, Nashik"
-                    value={form.region}
-                    onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
+                    value={form.state}
+                    onChange={(e) => {
+                      const nextState = e.target.value as ActivityState;
+                      setForm((f) => ({
+                        ...f,
+                        state: nextState,
+                        city: nextState === 'Goa' ? '' : f.city,
+                      }));
+                    }}
                     className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2"
-                  />
-                  <datalist id={regionListId}>
-                    {data.availableRegions.map((reg) => (
-                      <option key={reg} value={reg} />
+                  >
+                    {ACTIVITY_STATES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </div>
+
+                {form.state === 'Maharashtra' ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="da-city" className="text-xs font-medium">
+                      City <span className="text-destructive">*</span>
+                    </label>
+                    <input
+                      id="da-city"
+                      list={regionListId}
+                      type="text"
+                      required
+                      maxLength={100}
+                      placeholder="Type or select city (e.g. Pune, PCMC)"
+                      value={form.city}
+                      onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
+                      className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2"
+                    />
+                    <datalist id={regionListId}>
+                      {citySuggestions.map((city) => (
+                        <option key={city} value={city} />
+                      ))}
+                    </datalist>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">City</span>
+                    <div className="border-input bg-muted/40 text-muted-foreground flex h-10 w-full items-center rounded-lg border px-3 text-xs">
+                      Not needed for Goa
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <label htmlFor="da-designation" className="text-xs font-medium">
