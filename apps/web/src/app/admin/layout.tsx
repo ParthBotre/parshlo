@@ -6,6 +6,7 @@ import { DashboardNav } from '@/components/dashboard/dashboard-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { buildAdminNavSections, primaryRoleLabel, userInitials } from '@/lib/admin-nav';
+import { getDoctorActivityAccessStatus } from '@/lib/api/doctor-activity';
 import { getSession } from '@/lib/auth/session';
 
 const ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'SALES_MANAGER']);
@@ -23,7 +24,15 @@ export default async function AdminLayout({
     redirect('/dashboard');
   }
 
-  const sections = buildAdminNavSections(session.user.roles);
+  let canAccessDoctorActivity = false;
+  try {
+    const status = await getDoctorActivityAccessStatus(session.accessToken);
+    canAccessDoctorActivity = status.canAccess;
+  } catch {
+    canAccessDoctorActivity = false;
+  }
+
+  const sections = buildAdminNavSections(session.user.roles, canAccessDoctorActivity);
   const roleLabel = primaryRoleLabel(session.user.roles);
   const initials = userInitials(session.user.fullName, session.user.email);
 

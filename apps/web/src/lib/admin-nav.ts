@@ -1,6 +1,9 @@
 import type { NavSection } from '@/components/dashboard/dashboard-nav';
 
-export function buildAdminNavSections(roles: readonly string[]): NavSection[] {
+export function buildAdminNavSections(
+  roles: readonly string[],
+  canAccessDoctorActivity = false,
+): NavSection[] {
   const isSuperAdmin = roles.includes('SUPER_ADMIN');
   const canManageProducts = roles.some((role) => role === 'ADMIN' || role === 'SUPER_ADMIN');
 
@@ -43,6 +46,15 @@ export function buildAdminNavSections(roles: readonly string[]): NavSection[] {
           label: 'Secondary Sales',
           icon: 'secondary-sales',
         },
+        ...(canAccessDoctorActivity
+          ? [
+              {
+                href: '/admin/doctor-activity',
+                label: 'Doctor Activity',
+                icon: 'doctor-activity' as const,
+              },
+            ]
+          : []),
         { href: '/admin/kyc', label: 'KYC Queue', icon: 'kyc' },
       ],
     },
