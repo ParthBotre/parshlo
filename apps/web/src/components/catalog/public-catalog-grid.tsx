@@ -15,7 +15,13 @@ import {
 } from '@/lib/public-catalog';
 import { cn } from '@/lib/utils';
 
-export function PublicCatalogGrid({ products }: { products: PublicProductView[] }): JSX.Element {
+export function PublicCatalogGrid({
+  products,
+  preserveFeaturedOrder = false,
+}: {
+  products: PublicProductView[];
+  preserveFeaturedOrder?: boolean;
+}): JSX.Element {
   const [query, setQuery] = useState('');
   const [selectedForm, setSelectedForm] = useState<ProductForm | 'ALL'>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -33,8 +39,9 @@ export function PublicCatalogGrid({ products }: { products: PublicProductView[] 
         category: selectedCategory,
         rxOnly,
         sort,
+        preserveFeaturedOrder,
       }),
-    [products, query, selectedForm, selectedCategory, rxOnly, sort],
+    [products, query, selectedForm, selectedCategory, rxOnly, sort, preserveFeaturedOrder],
   );
 
   const isFiltered =

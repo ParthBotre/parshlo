@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { PublicCatalogGrid } from '@/components/catalog/public-catalog-grid';
 import { listPublicProducts } from '@/lib/api/products';
 import { ApiError } from '@/lib/api-client';
+import { selectOrderedPublicProducts } from '@/lib/featured-products';
 
 export const metadata: Metadata = {
   title: 'Products',
@@ -23,7 +24,7 @@ export default async function ProductsPage(): Promise<JSX.Element> {
     if (!(error instanceof ApiError) && !(error instanceof TypeError)) throw error;
   }
 
-  const activeProducts = products.filter((product) => product.status === 'ACTIVE');
+  const visibleProducts = selectOrderedPublicProducts(products);
 
   return (
     <div>
@@ -31,7 +32,7 @@ export default async function ProductsPage(): Promise<JSX.Element> {
         <h1 className="font-display mb-6 text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">
           Therapeutic portfolio
         </h1>
-        {activeProducts.length === 0 ? (
+        {visibleProducts.length === 0 ? (
           <div className="rounded-[1.75rem] border border-dashed border-black/15 p-12 text-center dark:border-white/15">
             <p className="font-display text-lg font-semibold">Portfolio updating</p>
             <p className="text-muted-foreground mt-2 text-sm">
@@ -39,7 +40,7 @@ export default async function ProductsPage(): Promise<JSX.Element> {
             </p>
           </div>
         ) : (
-          <PublicCatalogGrid products={activeProducts} />
+          <PublicCatalogGrid products={visibleProducts} preserveFeaturedOrder />
         )}
       </section>
 
