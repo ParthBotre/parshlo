@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { ProductImage } from '@/components/product-image';
-import { getPublicProductComposition } from '@/lib/featured-products';
+import { getPublicProductComposition, getPublicProductPackaging } from '@/lib/featured-products';
 import {
   type CatalogSortOption,
   extractCatalogCategories,
@@ -301,7 +301,7 @@ export function PublicCatalogGrid({
 
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-black/[0.06] pt-3 text-xs dark:border-white/10">
                   <span className="text-muted-foreground truncate font-medium">
-                    {product.packaging}
+                    {getPublicProductPackaging(product)}
                   </span>
                   <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#176b56] group-hover:underline dark:text-teal-300">
                     Details <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

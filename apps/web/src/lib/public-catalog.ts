@@ -1,6 +1,6 @@
 import { type ProductForm, type PublicProductView } from '@parshlo/types';
 
-import { getPublicProductComposition } from '@/lib/featured-products';
+import { getPublicProductComposition, getPublicProductPackaging } from '@/lib/featured-products';
 import { latestProducts } from '@/lib/latest-products';
 
 export type CatalogSortOption = 'featured' | 'name-asc' | 'name-desc';
@@ -84,8 +84,9 @@ export function filterAndSortPublicProducts(
     }
     if (needle.length > 0) {
       const composition = getPublicProductComposition(product);
+      const packaging = getPublicProductPackaging(product);
       const haystack =
-        `${product.name} ${composition} ${product.category} ${product.packaging} ${formatProductForm(product.form)}`.toLowerCase();
+        `${product.name} ${composition} ${product.category} ${packaging} ${formatProductForm(product.form)}`.toLowerCase();
       if (!haystack.includes(needle)) {
         return false;
       }

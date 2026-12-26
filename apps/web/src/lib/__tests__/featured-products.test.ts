@@ -1,7 +1,11 @@
 import { type PublicProductView } from '@parshlo/types';
 import { describe, expect, it } from 'vitest';
 
-import { PUBLIC_VISIBLE_PRODUCT_SLUGS, selectOrderedPublicProducts } from '../featured-products';
+import {
+  getPublicProductPackaging,
+  PUBLIC_VISIBLE_PRODUCT_SLUGS,
+  selectOrderedPublicProducts,
+} from '../featured-products';
 import { filterAndSortPublicProducts } from '../public-catalog';
 
 function product(
@@ -77,5 +81,12 @@ describe('selectOrderedPublicProducts', () => {
         preserveFeaturedOrder: true,
       }).map((item) => item.slug),
     ).toEqual(['niddydro-10', 'rgnest']);
+  });
+
+  it('uses verified packaging override for ovaborn on public UI', () => {
+    expect(getPublicProductPackaging({ slug: 'ovaborn', packaging: '1*15' })).toBe(
+      '10x1x10 Tablets',
+    );
+    expect(getPublicProductPackaging({ slug: 'niddydro-10', packaging: '1 * 10' })).toBe('1 * 10');
   });
 });

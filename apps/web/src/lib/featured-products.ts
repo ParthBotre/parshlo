@@ -48,6 +48,24 @@ export function getPublicProductComposition(
   return curated ?? product.composition.trim();
 }
 
+/**
+ * Verified packaging overrides for public UI display where live packaging
+ * differs from the stored backend record. Backend/DB records remain untouched.
+ */
+export const PUBLIC_PRODUCT_PACKAGING: Readonly<
+  Partial<Record<(typeof PUBLIC_VISIBLE_PRODUCT_SLUGS)[number], string>>
+> = {
+  ovaborn: '10x1x10 Tablets',
+};
+
+export function getPublicProductPackaging(
+  product: Pick<PublicProductView, 'slug' | 'packaging'>,
+): string {
+  const curated =
+    PUBLIC_PRODUCT_PACKAGING[product.slug as (typeof PUBLIC_VISIBLE_PRODUCT_SLUGS)[number]];
+  return curated ?? product.packaging;
+}
+
 export function selectOrderedPublicProducts(products: PublicProductView[]): PublicProductView[] {
   return products
     .filter((product) => product.status === 'ACTIVE' && SLUG_ORDER.has(product.slug))
