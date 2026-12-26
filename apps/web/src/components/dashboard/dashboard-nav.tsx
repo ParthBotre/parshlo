@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   ScrollText,
   ShoppingCart,
+  Stethoscope,
   Truck,
   Users,
 } from 'lucide-react';
@@ -44,7 +45,8 @@ export type NavIconKey =
   | 'expenses'
   | 'reports'
   | 'holidays'
-  | 'secondary-sales';
+  | 'secondary-sales'
+  | 'doctor-activity';
 
 const ICONS: Record<NavIconKey, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -62,6 +64,7 @@ const ICONS: Record<NavIconKey, LucideIcon> = {
   reports: ClipboardList,
   holidays: CalendarDays,
   'secondary-sales': BarChart3,
+  'doctor-activity': Stethoscope,
 };
 
 export interface NavItem {

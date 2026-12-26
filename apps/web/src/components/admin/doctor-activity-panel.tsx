@@ -1,0 +1,1173 @@
+'use client';
+
+import {
+  DOCTOR_DESIGNATION_LABELS,
+  DoctorDesignation,
+  formatIsoDateToDdMmYyyy,
+  parseDdMmYyyyToIso,
+  type DoctorActivityAuditView,
+  type DoctorActivityDashboardView,
+  type DoctorActivityPeriod,
+  type DoctorActivitySummaryBucket,
+  type DoctorActivityView,
+} from '@parshlo/types';
+import {
+  Calendar,
+  History,
+  IndianRupee,
+  MapPin,
+  Pencil,
+  Plus,
+  Search,
+  Stethoscope,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+
+import { AdminEmptyState, AdminNotice, AdminStatCard } from '@/components/admin/admin-ui';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { formatDateTimeIst } from '@/lib/format-datetime';
+import { cn, formatINR } from '@/lib/utils';
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+const SHORT_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+function designationBadgeVariant(
+  designation: DoctorDesignation,
+): 'default' | 'secondary' | 'warning' | 'success' {
+  switch (designation) {
+    case 'ORTHO':
+      return 'default';
+    case 'GYNAEC':
+      return 'success';
+    case 'GP':
+      return 'warning';
+    case 'OTHERS':
+      return 'secondary';
+  }
+}
+
+function formatYearMonth(ym: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(ym);
+  if (!match) return ym;
+  const monthIdx = Number(match[2]) - 1;
+  return `${SHORT_MONTHS[monthIdx] ?? match[2]} ${match[1]}`;
+}
+
+function todayDdMmYyyy(): string {
+  const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  const d = String(ist.getUTCDate()).padStart(2, '0');
+  const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const y = String(ist.getUTCFullYear());
+  return `${d}/${m}/${y}`;
+}
+
+function maskDdMmYyyy(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function parseRupeesToPaise(raw: string): number | null {
+  const cleaned = raw.replace(/[,₹\s]/g, '');
+  if (!cleaned || !/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
+  const paise = Math.round(Number(cleaned) * 100);
+  if (!Number.isSafeInteger(paise) || paise <= 0) return null;
+  return paise;
+}
+
+function readProblem(json: unknown, fallback: string): string {
+  if (json && typeof json === 'object' && 'detail' in json) {
+    const detail = (json as { detail?: unknown }).detail;
+    if (typeof detail === 'string' && detail.trim()) return detail;
+  }
+  return fallback;
+}
+
+interface FormState {
+  doctorName: string;
+  region: string;
+  designation: DoctorDesignation;
+  amountRupees: string;
+  activityDate: string; // dd/mm/yyyy
+  note: string;
+}
+
+function emptyForm(): FormState {
+  return {
+    doctorName: '',
+    region: '',
+    designation: 'ORTHO',
+    amountRupees: '',
+    activityDate: todayDdMmYyyy(),
+    note: '',
+  };
+}
+
+export function DoctorActivityPanel({
+  initialData,
+}: {
+  initialData: DoctorActivityDashboardView;
+}): JSX.Element {
+  const doctorListId = useId();
+  const regionListId = useId();
+
+  const [data, setData] = useState<DoctorActivityDashboardView>(initialData);
+  const [period, setPeriod] = useState<DoctorActivityPeriod>(initialData.analytics.period);
+  const [year, setYear] = useState<number>(initialData.analytics.year ?? new Date().getFullYear());
+  const [month, setMonth] = useState<number>(
+    initialData.analytics.month ?? new Date().getMonth() + 1,
+  );
+  const [regionFilter, setRegionFilter] = useState<string>('');
+  const [designationFilter, setDesignationFilter] = useState<DoctorDesignation | ''>('');
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [appliedSearch, setAppliedSearch] = useState<string>('');
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<DoctorActivityView | null>(null);
+  const [form, setForm] = useState<FormState>(emptyForm);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [historyTarget, setHistoryTarget] = useState<DoctorActivityView | null>(null);
+  const [historyEntries, setHistoryEntries] = useState<DoctorActivityAuditView[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const fetchDashboard = useCallback(
+    async (opts?: {
+      period?: DoctorActivityPeriod;
+      year?: number;
+      month?: number;
+      region?: string;
+      designation?: DoctorDesignation | '';
+      q?: string;
+    }) => {
+      const nextPeriod = opts?.period ?? period;
+      const nextYear = opts?.year ?? year;
+      const nextMonth = opts?.month ?? month;
+      const nextRegion = opts?.region ?? regionFilter;
+      const nextDesignation = opts?.designation ?? designationFilter;
+      const nextQuery = opts?.q ?? appliedSearch;
+
+      const params = new URLSearchParams();
+      params.set('period', nextPeriod);
+      if (nextPeriod !== 'all') params.set('year', String(nextYear));
+      if (nextPeriod === 'month') params.set('month', String(nextMonth));
+      if (nextRegion) params.set('region', nextRegion);
+      if (nextDesignation) params.set('designation', nextDesignation);
+      if (nextQuery.trim()) params.set('q', nextQuery.trim());
+
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/admin/doctor-activity?${params.toString()}`, {
+          cache: 'no-store',
+        });
+        const json: unknown = await res.json().catch(() => null);
+        if (!res.ok) {
+          setError(readProblem(json, 'Could not load Doctor Activity data.'));
+          return;
+        }
+        setData(json as DoctorActivityDashboardView);
+      } catch {
+        setError('Network error while loading Doctor Activity.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [appliedSearch, designationFilter, month, period, regionFilter, year],
+  );
+
+  // Debounce search input cleanly.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (searchInput !== appliedSearch) {
+        setAppliedSearch(searchInput);
+        void fetchDashboard({ q: searchInput });
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [appliedSearch, fetchDashboard, searchInput]);
+
+  // Allow Escape key to close the audit history modal.
+  useEffect(() => {
+    if (!historyTarget) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setHistoryTarget(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [historyTarget]);
+
+  const openCreateForm = (): void => {
+    setEditing(null);
+    setForm(emptyForm());
+    setFormError(null);
+    setNotice(null);
+    setFormOpen(true);
+  };
+
+  const openEditForm = (row: DoctorActivityView): void => {
+    setEditing(row);
+    const rupeeNum = row.amountPaise / 100;
+    setForm({
+      doctorName: row.doctorName,
+      region: row.region,
+      designation: row.designation,
+      amountRupees: rupeeNum % 1 === 0 ? String(rupeeNum) : rupeeNum.toFixed(2),
+      activityDate: formatIsoDateToDdMmYyyy(row.activityDate),
+      note: row.note ?? '',
+    });
+    setFormError(null);
+    setNotice(null);
+    setFormOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault();
+    setFormError(null);
+
+    const doctorName = form.doctorName.trim();
+    const region = form.region.trim();
+    const amountPaise = parseRupeesToPaise(form.amountRupees);
+    const isoDate = parseDdMmYyyyToIso(form.activityDate);
+
+    if (doctorName.length < 2) {
+      setFormError('Please enter the doctor name.');
+      return;
+    }
+    if (region.length < 2) {
+      setFormError('Please enter the region.');
+      return;
+    }
+    if (!amountPaise) {
+      setFormError('Please enter a valid positive amount in rupees (e.g. 2500 or 2500.50).');
+      return;
+    }
+    if (!isoDate) {
+      setFormError('Please enter a valid date in dd/mm/yyyy format.');
+      return;
+    }
+
+    const payload = {
+      doctorName,
+      region,
+      designation: form.designation,
+      amountPaise,
+      activityDate: isoDate,
+      note: form.note.trim() ? form.note.trim() : null,
+    };
+
+    setSubmitting(true);
+    try {
+      const url = editing
+        ? `/api/admin/doctor-activity/${encodeURIComponent(editing.id)}`
+        : '/api/admin/doctor-activity';
+      const res = await fetch(url, {
+        method: editing ? 'PATCH' : 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        setFormError(readProblem(json, 'Could not save activity.'));
+        return;
+      }
+      setNotice(
+        editing
+          ? `Updated activity for ${doctorName}. Edit recorded in history.`
+          : `Logged activity for ${doctorName} (${formatINR(amountPaise)}).`,
+      );
+      setFormOpen(false);
+      setEditing(null);
+      setForm(emptyForm());
+      await fetchDashboard();
+    } catch {
+      setFormError('Network error while saving activity.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (row: DoctorActivityView): Promise<void> => {
+    const confirmed = window.confirm(
+      `Remove the activity for ${row.doctorName} (${formatINR(row.amountPaise)} on ${formatIsoDateToDdMmYyyy(row.activityDate)})?\n\nIts audit record is preserved safely.`,
+    );
+    if (!confirmed) return;
+
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/doctor-activity/${encodeURIComponent(row.id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const json: unknown = await res.json().catch(() => null);
+        setError(readProblem(json, 'Could not remove activity.'));
+        return;
+      }
+      setNotice(`Removed activity for ${row.doctorName}.`);
+      await fetchDashboard();
+    } catch {
+      setError('Network error while removing activity.');
+    }
+  };
+
+  const openHistory = async (row: DoctorActivityView): Promise<void> => {
+    setHistoryTarget(row);
+    setHistoryEntries([]);
+    setHistoryError(null);
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/admin/doctor-activity/${encodeURIComponent(row.id)}/history`, {
+        cache: 'no-store',
+      });
+      const json: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        setHistoryError(readProblem(json, 'Could not load audit history.'));
+        return;
+      }
+      setHistoryEntries(json as DoctorActivityAuditView[]);
+    } catch {
+      setHistoryError('Network error while loading audit history.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const maxMonthlyPaise = useMemo(
+    () => data.analytics.monthlyTrend.reduce((m, r) => Math.max(m, r.totalPaise), 0),
+    [data.analytics.monthlyTrend],
+  );
+
+  const periodHeading =
+    period === 'month'
+      ? `${MONTH_NAMES[month - 1] ?? ''} ${year}`
+      : period === 'year'
+        ? `Year ${year}`
+        : 'All Time';
+
+  const hasFilters = Boolean(regionFilter || designationFilter || appliedSearch.trim());
+
+  return (
+    <div className="space-y-6">
+      {/* Top Action + Quick Horizon Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="border-border/60 bg-card/60 rounded-lg border px-3 py-1.5 tabular-nums">
+            <span className="text-muted-foreground me-1.5">This month:</span>
+            <strong className="font-mono font-semibold">
+              {formatINR(data.analytics.thisMonthPaise)}
+            </strong>
+          </span>
+          <span className="border-border/60 bg-card/60 rounded-lg border px-3 py-1.5 tabular-nums">
+            <span className="text-muted-foreground me-1.5">This year:</span>
+            <strong className="font-mono font-semibold">
+              {formatINR(data.analytics.thisYearPaise)}
+            </strong>
+          </span>
+          <span className="border-border/60 bg-card/60 rounded-lg border px-3 py-1.5 tabular-nums">
+            <span className="text-muted-foreground me-1.5">All time:</span>
+            <strong className="font-mono font-semibold">
+              {formatINR(data.analytics.allTimePaise)}
+            </strong>
+          </span>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => (formOpen && !editing ? setFormOpen(false) : openCreateForm())}
+        >
+          {formOpen && !editing ? (
+            <>
+              <X className="me-1.5 h-4 w-4" aria-hidden="true" />
+              Close form
+            </>
+          ) : (
+            <>
+              <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
+              Log activity
+            </>
+          )}
+        </Button>
+      </div>
+
+      {notice ? (
+        <AdminNotice tone="info" title="Saved">
+          {notice}
+        </AdminNotice>
+      ) : null}
+      {error ? (
+        <AdminNotice tone="error" title="Error">
+          {error}
+        </AdminNotice>
+      ) : null}
+
+      {/* Inline Create / Edit Form at the top */}
+      {formOpen ? (
+        <Card className="border-primary/30 overflow-hidden">
+          <CardContent className="p-5 sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-semibold tracking-tight">
+                  {editing ? 'Edit Doctor Activity' : 'Log Doctor Activity'}
+                </h2>
+                <p className="text-muted-foreground mt-0.5 text-xs">
+                  {editing
+                    ? `Originally filed by ${editing.createdBy.fullName}. Every edit is recorded with your name and timestamp.`
+                    : 'Your name and timestamp will be automatically recorded as the filer.'}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFormOpen(false);
+                  setEditing(null);
+                  setFormError(null);
+                }}
+                aria-label="Close form"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+
+            {formError ? (
+              <div className="mb-4">
+                <AdminNotice tone="error" title="Check form details">
+                  {formError}
+                </AdminNotice>
+              </div>
+            ) : null}
+
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="da-doctor" className="text-xs font-medium">
+                    Doctor Name <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="da-doctor"
+                    list={doctorListId}
+                    type="text"
+                    required
+                    maxLength={160}
+                    placeholder="e.g. Dr. Mehta"
+                    value={form.doctorName}
+                    onChange={(e) => setForm((f) => ({ ...f, doctorName: e.target.value }))}
+                    className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2"
+                  />
+                  <datalist id={doctorListId}>
+                    {data.availableDoctors.map((doc) => (
+                      <option key={doc} value={doc} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="da-region" className="text-xs font-medium">
+                    Region <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="da-region"
+                    list={regionListId}
+                    type="text"
+                    required
+                    maxLength={120}
+                    placeholder="e.g. Pune, Nashik"
+                    value={form.region}
+                    onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
+                    className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2"
+                  />
+                  <datalist id={regionListId}>
+                    {data.availableRegions.map((reg) => (
+                      <option key={reg} value={reg} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="da-designation" className="text-xs font-medium">
+                    Designation <span className="text-destructive">*</span>
+                  </label>
+                  <select
+                    id="da-designation"
+                    required
+                    value={form.designation}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        designation: e.target.value as DoctorDesignation,
+                      }))
+                    }
+                    className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2"
+                  >
+                    {DoctorDesignation.options.map((d) => (
+                      <option key={d} value={d}>
+                        {DOCTOR_DESIGNATION_LABELS[d]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="da-amount" className="text-xs font-medium">
+                    Amount (₹) <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="da-amount"
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    placeholder="e.g. 2500"
+                    value={form.amountRupees}
+                    onChange={(e) => setForm((f) => ({ ...f, amountRupees: e.target.value }))}
+                    className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 font-mono text-sm outline-none focus-visible:ring-2"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="da-date" className="text-xs font-medium">
+                    Date of Activity (dd/mm/yyyy) <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="da-date"
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    maxLength={10}
+                    placeholder="dd/mm/yyyy"
+                    value={form.activityDate}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, activityDate: maskDdMmYyyy(e.target.value) }))
+                    }
+                    className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 font-mono text-sm outline-none focus-visible:ring-2"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="da-note" className="text-xs font-medium">
+                  Note <span className="text-muted-foreground font-normal">(optional)</span>
+                </label>
+                <textarea
+                  id="da-note"
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="Details about the activity, purpose, attendees, or follow-up…"
+                  value={form.note}
+                  onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+                  className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFormOpen(false);
+                    setEditing(null);
+                    setFormError(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={submitting}>
+                  {submitting ? 'Saving…' : editing ? 'Save changes' : 'Save activity'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Period & Filter Controls */}
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              className="border-border/60 bg-secondary/40 inline-flex rounded-lg border p-0.5"
+              role="group"
+              aria-label="Analytics period"
+            >
+              {(
+                [
+                  { id: 'month', label: 'Month' },
+                  { id: 'year', label: 'Year' },
+                  { id: 'all', label: 'All Time' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setPeriod(tab.id);
+                    void fetchDashboard({ period: tab.id });
+                  }}
+                  aria-pressed={period === tab.id}
+                  className={cn(
+                    'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                    period === tab.id
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {period !== 'all' ? (
+              <select
+                aria-label="Select year"
+                value={year}
+                onChange={(e) => {
+                  const nextYear = Number(e.target.value);
+                  setYear(nextYear);
+                  void fetchDashboard({ year: nextYear });
+                }}
+                className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
+              >
+                {data.availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
+            {period === 'month' ? (
+              <select
+                aria-label="Select month"
+                value={month}
+                onChange={(e) => {
+                  const nextMonth = Number(e.target.value);
+                  setMonth(nextMonth);
+                  void fetchDashboard({ month: nextMonth });
+                }}
+                className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
+              >
+                {MONTH_NAMES.map((label, idx) => (
+                  <option key={label} value={idx + 1}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
+            <select
+              aria-label="Filter by region"
+              value={regionFilter}
+              onChange={(e) => {
+                const nextRegion = e.target.value;
+                setRegionFilter(nextRegion);
+                void fetchDashboard({ region: nextRegion });
+              }}
+              className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
+            >
+              <option value="">All regions</option>
+              {data.availableRegions.map((reg) => (
+                <option key={reg} value={reg}>
+                  {reg}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by designation"
+              value={designationFilter}
+              onChange={(e) => {
+                const nextDes = e.target.value as DoctorDesignation | '';
+                setDesignationFilter(nextDes);
+                void fetchDashboard({ designation: nextDes });
+              }}
+              className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
+            >
+              <option value="">All designations</option>
+              {DoctorDesignation.options.map((d) => (
+                <option key={d} value={d}>
+                  {DOCTOR_DESIGNATION_LABELS[d]}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative min-w-[180px] flex-1">
+              <Search
+                className="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                placeholder="Search doctor, region, note, person…"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="border-input bg-background placeholder:text-muted-foreground h-9 w-full rounded-lg border pe-3 ps-8 text-xs outline-none focus-visible:ring-2 focus-visible:ring-offset-0"
+              />
+            </div>
+
+            {hasFilters ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setRegionFilter('');
+                  setDesignationFilter('');
+                  setSearchInput('');
+                  setAppliedSearch('');
+                  void fetchDashboard({ region: '', designation: '', q: '' });
+                }}
+              >
+                Reset
+              </Button>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* KPI Cards */}
+      <div className={cn('grid gap-4 sm:grid-cols-2 xl:grid-cols-4', loading && 'opacity-70')}>
+        <AdminStatCard
+          icon={IndianRupee}
+          label={`Spend · ${periodHeading}`}
+          value={formatINR(data.analytics.totalPaise)}
+          hint={hasFilters ? 'Filtered total' : 'Period total'}
+        />
+        <AdminStatCard
+          icon={Calendar}
+          label="Activities"
+          value={data.analytics.activityCount}
+          hint={`${periodHeading}`}
+        />
+        <AdminStatCard
+          icon={Users}
+          label="Unique doctors"
+          value={data.analytics.uniqueDoctors}
+          hint="In selected view"
+        />
+        <AdminStatCard
+          icon={MapPin}
+          label="Active regions"
+          value={data.analytics.activeRegions}
+          hint="In selected view"
+        />
+      </div>
+
+      {/* Analytics Breakdown Cards */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <BreakdownCard
+          icon={Users}
+          title="By doctor"
+          subtitle={`${data.analytics.uniqueDoctors} doctors`}
+          rows={data.analytics.byDoctor}
+          emptyLabel="No doctor activities in this period."
+        />
+        <BreakdownCard
+          icon={MapPin}
+          title="By region"
+          subtitle={`${data.analytics.activeRegions} regions`}
+          rows={data.analytics.byRegion}
+          emptyLabel="No regions recorded in this period."
+        />
+        <BreakdownCard
+          icon={Stethoscope}
+          title="By designation"
+          subtitle="Ortho · Gynaec · GP · Others"
+          rows={data.analytics.byDesignation}
+          emptyLabel="No designation data yet."
+        />
+      </div>
+
+      {/* Monthly Trend (Year / All Time) */}
+      {period !== 'month' && data.analytics.monthlyTrend.length > 0 ? (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="p-5 pb-4">
+              <h2 className="font-display text-base font-semibold tracking-tight">
+                Monthly trend · {periodHeading}
+              </h2>
+              <p className="text-muted-foreground text-xs">
+                Total doctor activity spend grouped by month.
+              </p>
+            </div>
+            <div className="border-border/60 overflow-x-auto border-t">
+              <table className="w-full min-w-[440px] text-sm">
+                <thead className="bg-secondary/40 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  <tr>
+                    <th className="px-5 py-2.5 text-start">Month</th>
+                    <th className="px-4 py-2.5 text-end">Activities</th>
+                    <th className="px-4 py-2.5 text-end">Spend</th>
+                    <th className="px-5 py-2.5 text-end">Relative</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-border/50 divide-y">
+                  {data.analytics.monthlyTrend.map((row) => {
+                    const pct =
+                      maxMonthlyPaise > 0
+                        ? Math.max(3, Math.round((row.totalPaise / maxMonthlyPaise) * 100))
+                        : 0;
+                    return (
+                      <tr key={row.month} className="hover:bg-accent/35 transition-colors">
+                        <td className="px-5 py-2.5 font-medium">{formatYearMonth(row.month)}</td>
+                        <td className="px-4 py-2.5 text-end font-mono tabular-nums">{row.count}</td>
+                        <td className="px-4 py-2.5 text-end font-mono font-medium tabular-nums">
+                          {formatINR(row.totalPaise)}
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <div className="flex justify-end">
+                            <div className="bg-secondary h-1.5 w-28 overflow-hidden rounded-full">
+                              <div
+                                className="bg-primary h-full rounded-full"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Activity Ledger Table */}
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-5">
+            <div>
+              <h2 className="font-display text-base font-semibold tracking-tight">
+                Activity records
+              </h2>
+              <p className="text-muted-foreground text-xs tabular-nums">
+                {data.activities.length} {data.activities.length === 1 ? 'record' : 'records'} in{' '}
+                {periodHeading}
+              </p>
+            </div>
+          </div>
+
+          {data.activities.length === 0 ? (
+            <div className="border-border/60 border-t">
+              <AdminEmptyState
+                compact
+                icon={Stethoscope}
+                title="No doctor activities yet"
+                description="Log an activity using the button above to start tracking spend and analytics."
+              />
+            </div>
+          ) : (
+            <div className="border-border/60 overflow-x-auto border-t">
+              <table className="w-full min-w-[860px] text-sm">
+                <thead className="bg-secondary/40 text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  <tr>
+                    <th className="px-4 py-3 text-start">Date</th>
+                    <th className="px-4 py-3 text-start">Doctor</th>
+                    <th className="px-4 py-3 text-start">Region</th>
+                    <th className="px-4 py-3 text-start">Designation</th>
+                    <th className="px-4 py-3 text-end">Amount</th>
+                    <th className="px-4 py-3 text-start">Note</th>
+                    <th className="px-4 py-3 text-start">Filed / Edited by</th>
+                    <th className="px-4 py-3 text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-border/50 divide-y">
+                  {data.activities.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="hover:bg-accent/35 align-top transition-colors duration-150"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
+                        {formatIsoDateToDdMmYyyy(row.activityDate)}
+                      </td>
+                      <td className="px-4 py-3 font-medium">{row.doctorName}</td>
+                      <td className="text-muted-foreground px-4 py-3">{row.region}</td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          variant={designationBadgeVariant(row.designation)}
+                          className="whitespace-nowrap text-[11px]"
+                        >
+                          {DOCTOR_DESIGNATION_LABELS[row.designation]}
+                        </Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-end font-mono font-medium tabular-nums">
+                        {formatINR(row.amountPaise)}
+                      </td>
+                      <td className="text-muted-foreground max-w-[220px] px-4 py-3 text-xs leading-relaxed">
+                        {row.note ? (
+                          <p className="line-clamp-3 whitespace-pre-wrap">{row.note}</p>
+                        ) : (
+                          <span className="opacity-50">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <p className="font-medium leading-tight">Filed: {row.createdBy.fullName}</p>
+                        <p className="text-muted-foreground mt-0.5 text-[11px] tabular-nums">
+                          {formatDateTimeIst(row.createdAt)}
+                        </p>
+                        {row.editCount > 0 ? (
+                          <p className="text-muted-foreground mt-1 text-[11px]">
+                            Edited by{' '}
+                            <strong className="text-foreground">{row.updatedBy.fullName}</strong> (
+                            {row.editCount}×)
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-end">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditForm(row)}
+                            aria-label={`Edit activity for ${row.doctorName}`}
+                            title="Edit"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void openHistory(row)}
+                            aria-label={`View history for ${row.doctorName}`}
+                            title="View audit history"
+                          >
+                            <History className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void handleDelete(row)}
+                            aria-label={`Delete activity for ${row.doctorName}`}
+                            title="Delete"
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Audit History Modal */}
+      {historyTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="da-history-title"
+        >
+          <button
+            type="button"
+            aria-label="Close audit history"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setHistoryTarget(null)}
+          />
+          <Card className="relative z-10 max-h-[85dvh] w-full max-w-xl overflow-hidden shadow-xl">
+            <CardContent className="flex max-h-[85dvh] flex-col p-0">
+              <div className="border-border/60 flex items-start justify-between gap-3 border-b p-5">
+                <div>
+                  <h3
+                    id="da-history-title"
+                    className="font-display text-base font-semibold tracking-tight"
+                  >
+                    Audit history · {historyTarget.doctorName}
+                  </h3>
+                  <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
+                    {formatIsoDateToDdMmYyyy(historyTarget.activityDate)} · {historyTarget.region} ·{' '}
+                    {formatINR(historyTarget.amountPaise)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setHistoryTarget(null)}
+                  aria-label="Close history"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5">
+                {historyLoading ? (
+                  <p className="text-muted-foreground text-sm">Loading history…</p>
+                ) : historyError ? (
+                  <AdminNotice tone="error" title="Could not load history">
+                    {historyError}
+                  </AdminNotice>
+                ) : historyEntries.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">No audit entries found.</p>
+                ) : (
+                  <ol className="space-y-4">
+                    {historyEntries.map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="border-border/60 bg-secondary/25 rounded-xl border p-4 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Badge
+                              variant={
+                                entry.action === 'DELETED'
+                                  ? 'destructive'
+                                  : entry.action === 'UPDATED'
+                                    ? 'warning'
+                                    : 'success'
+                              }
+                              className="text-[10px]"
+                            >
+                              {entry.action}
+                            </Badge>
+                            <span className="font-semibold">{entry.actor.fullName}</span>
+                          </div>
+                          <span className="text-muted-foreground tabular-nums">
+                            {formatDateTimeIst(entry.createdAt)}
+                          </span>
+                        </div>
+                        {entry.changes.length > 0 ? (
+                          <dl className="mt-3 space-y-1.5">
+                            {entry.changes.map((chg, idx) => (
+                              <div key={`${entry.id}-${idx}`} className="flex flex-wrap gap-1.5">
+                                <dt className="text-muted-foreground font-medium">{chg.field}:</dt>
+                                <dd className="min-w-0 break-words">
+                                  {entry.action === 'UPDATED' ? (
+                                    <>
+                                      <span className="text-muted-foreground line-through">
+                                        {chg.from ?? '—'}
+                                      </span>{' '}
+                                      → <span className="font-medium">{chg.to ?? '—'}</span>
+                                    </>
+                                  ) : (
+                                    <span className="font-medium">{chg.to ?? chg.from ?? '—'}</span>
+                                  )}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function BreakdownCard({
+  icon: Icon,
+  title,
+  subtitle,
+  rows,
+  emptyLabel,
+}: {
+  icon: typeof Users;
+  title: string;
+  subtitle: string;
+  rows: DoctorActivitySummaryBucket[];
+  emptyLabel: string;
+}): JSX.Element {
+  return (
+    <Card className="min-w-0 overflow-hidden">
+      <CardContent className="p-0">
+        <div className="flex items-center gap-3 p-4 pb-3">
+          <div className="bg-primary/12 text-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-sm font-semibold tracking-tight">{title}</h2>
+            <p className="text-muted-foreground text-[11px]">{subtitle}</p>
+          </div>
+        </div>
+
+        {rows.length === 0 ? (
+          <p className="text-muted-foreground border-border/60 border-t px-4 py-6 text-center text-xs">
+            {emptyLabel}
+          </p>
+        ) : (
+          <ul className="divide-border/50 border-border/60 max-h-[260px] divide-y overflow-y-auto border-t">
+            {rows.map((row) => (
+              <li key={row.key} className="px-4 py-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium">{row.label}</span>
+                  <span className="shrink-0 font-mono font-semibold tabular-nums">
+                    {formatINR(row.totalPaise)}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div className="bg-secondary h-1.5 flex-1 overflow-hidden rounded-full">
+                    <div
+                      className="bg-primary h-full rounded-full"
+                      style={{
+                        width: `${row.totalPaise > 0 ? Math.max(4, Math.min(100, row.sharePercent)) : 0}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="text-muted-foreground shrink-0 font-mono text-[10px] tabular-nums">
+                    {row.count}× · {row.sharePercent}%
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

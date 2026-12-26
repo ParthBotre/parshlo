@@ -23,7 +23,7 @@ export default async function AdminLayout({
     redirect('/dashboard');
   }
 
-  const sections = buildAdminNavSections(session.user.roles);
+  const sections = buildAdminNavSections(session.user.roles, session.user.email);
   const roleLabel = primaryRoleLabel(session.user.roles);
   const initials = userInitials(session.user.fullName, session.user.email);
 
