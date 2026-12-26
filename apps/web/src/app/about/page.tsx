@@ -15,9 +15,12 @@ import {
 import { type Metadata } from 'next';
 import Link from 'next/link';
 
+import { buildCanonicalUrl } from '@/lib/seo';
+
 export const metadata: Metadata = {
   title: 'About Parshlo',
   description: 'Learn about Parshlo, its pharmaceutical portfolio, and its B2B partner platform.',
+  alternates: { canonical: buildCanonicalUrl('/about') },
 };
 
 const STATS = [

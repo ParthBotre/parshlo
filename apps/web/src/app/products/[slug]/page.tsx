@@ -4,11 +4,19 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { ProductImage } from '@/components/product-image';
+import { JsonLd } from '@/components/seo/json-ld';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { getPublicProduct } from '@/lib/api/products';
 import { ApiError } from '@/lib/api-client';
+import { getPublicProductComposition } from '@/lib/featured-products';
+import {
+  buildCanonicalUrl,
+  buildProductJsonLd,
+  buildProductMetaDescription,
+  isPubliclyCuratedSlug,
+} from '@/lib/seo';
 
 // Public product details change infrequently. Keep a recent rendered page available
 // when the API is temporarily unreachable.
@@ -27,12 +35,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   try {
     const p = await getPublicProduct(slug, { next: { revalidate: 300 } });
+    const description = buildProductMetaDescription(p);
+    const canonical = buildCanonicalUrl(`/products/${encodeURIComponent(p.slug)}`);
+    const shouldIndex = p.status === 'ACTIVE' && isPubliclyCuratedSlug(p.slug);
     return {
       title: p.name,
-      description: `${p.form} · ${p.packaging}.`,
+      description,
+      alternates: { canonical },
+      openGraph: {
+        title: p.name,
+        description,
+        url: canonical,
+        type: 'website',
+      },
+      robots: { index: shouldIndex, follow: shouldIndex },
     };
   } catch {
-    return { title: 'Product' };
+    return { title: 'Product', robots: { index: false, follow: false } };
   }
 }
 
@@ -48,8 +67,12 @@ export default async function ProductDetailPage({ params }: PageProps): Promise<
     throw err;
   }
 
+  const composition = getPublicProductComposition(product);
+  const showStructuredData = product.status === 'ACTIVE' && isPubliclyCuratedSlug(product.slug);
+
   return (
     <div className="container max-w-5xl py-12 md:py-16">
+      {showStructuredData ? <JsonLd data={buildProductJsonLd(product)} /> : null}
       <Link
         href="/products"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm"
@@ -62,7 +85,7 @@ export default async function ProductDetailPage({ params }: PageProps): Promise<
           <div className="ring-brand-200/60 aspect-square w-full overflow-hidden rounded-2xl ring-1">
             <ProductImage
               slug={product.slug}
-              alt={product.name}
+              alt={composition ? `${product.name} — ${composition}` : product.name}
               imageUrls={product.imageUrls}
               className="h-full w-full"
               iconClassName="h-24 w-24"
@@ -78,8 +101,9 @@ export default async function ProductDetailPage({ params }: PageProps): Promise<
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
+            {composition ? <Field label="Composition" value={composition} value2 /> : null}
             <Field label="Form" value={product.form} />
-            <Field label="Packaging" value={product.packaging} value2 />
+            <Field label="Packaging" value={product.packaging} />
             <Field label="Products Marketed By" value={product.manufacturer} value2 />
           </div>
 

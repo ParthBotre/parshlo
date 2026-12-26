@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from 'next';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
 import { Providers } from '@/components/providers';
+import { JsonLd } from '@/components/seo/json-ld';
+import { buildOrganizationJsonLd } from '@/lib/seo';
 import { site } from '@/lib/site';
 
 import './globals.css';
@@ -19,15 +21,6 @@ export const metadata: Metadata = {
   },
   description: site.description,
   applicationName: site.name,
-  keywords: [
-    'pharmaceutical wholesale',
-    'B2B medicines',
-    'pharmacy distributor',
-    'FSSAI',
-    'CDSCO',
-    'GST invoicing',
-    'India pharma',
-  ],
   authors: [{ name: site.name }],
   openGraph: {
     type: 'website',
@@ -45,6 +38,9 @@ export const metadata: Metadata = {
     images: [site.ogImage],
   },
   robots: { index: true, follow: true },
+  ...(process.env.GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+    : {}),
 };
 
 export const viewport: Viewport = {
@@ -61,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }):
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="bg-background text-foreground min-h-screen font-sans">
+        <JsonLd data={buildOrganizationJsonLd()} />
         <a
           href="#main-content"
           className="focus:bg-background focus:text-foreground focus:ring-primary sr-only fixed left-4 top-4 z-[100] rounded-lg px-4 py-3 shadow-lg focus:not-sr-only focus:ring-2"

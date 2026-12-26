@@ -4,12 +4,14 @@ import Image from 'next/image';
 import { ProductCta } from '@/components/layout/product-cta';
 import { Card } from '@/components/ui/card';
 import { companyPeople } from '@/lib/company-people';
+import { buildCanonicalUrl } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: 'People',
   description:
     'Meet the Parshlo team driving compliant manufacturing and trusted B2B partnerships.',
+  alternates: { canonical: buildCanonicalUrl('/people') },
 };
 
 function initials(name: string): string {

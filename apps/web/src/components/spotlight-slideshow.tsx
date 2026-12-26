@@ -30,6 +30,7 @@ import {
 } from 'react';
 
 import { ProductImage } from '@/components/product-image';
+import { getPublicProductComposition } from '@/lib/featured-products';
 import {
   getSlideTransform,
   getVisibleIndicatorIndices,
@@ -364,7 +365,7 @@ export function SpotlightSlideshow({
                   {activeProduct.name}
                 </h1>
                 <p className="mt-2 line-clamp-2 max-w-[40rem] text-balance text-sm leading-6 text-[#4d6259] sm:text-base dark:text-slate-300">
-                  {activeProduct.composition ||
+                  {getPublicProductComposition(activeProduct) ||
                     activeProduct.description ||
                     activeProduct.packaging}
                 </p>

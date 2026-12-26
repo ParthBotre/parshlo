@@ -4,10 +4,14 @@ import { type Metadata } from 'next';
 import { ProductCta } from '@/components/layout/product-cta';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { buildCanonicalUrl } from '@/lib/seo';
 import { site } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Contact',
+  description:
+    'Contact the Parshlo partnerships team in Pune for B2B pharmaceutical distribution, stockist onboarding, and wholesale inquiries.',
+  alternates: { canonical: buildCanonicalUrl('/contact') },
 };
 
 export default function ContactPage(): JSX.Element {

@@ -6,11 +6,13 @@ import { PublicCatalogGrid } from '@/components/catalog/public-catalog-grid';
 import { listPublicProducts } from '@/lib/api/products';
 import { ApiError } from '@/lib/api-client';
 import { selectOrderedPublicProducts } from '@/lib/featured-products';
+import { buildCanonicalUrl } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Products',
   description:
     'Browse the active Parshlo therapeutic portfolio, including compositions, dosage forms, packaging, and prescription status.',
+  alternates: { canonical: buildCanonicalUrl('/products') },
 };
 
 export const dynamic = 'force-dynamic';

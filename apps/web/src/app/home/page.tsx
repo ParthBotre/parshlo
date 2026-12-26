@@ -4,11 +4,13 @@ import { HomeShowcase } from '@/components/home-showcase';
 import { listPublicProducts } from '@/lib/api/products';
 import { ApiError } from '@/lib/api-client';
 import { selectOrderedPublicProducts } from '@/lib/featured-products';
+import { buildCanonicalUrl } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Product Spotlight',
   description:
     'Explore the active Parshlo pharmaceutical formulations in an interactive 3D product spotlight.',
+  alternates: { canonical: buildCanonicalUrl('/home') },
 };
 
 export const dynamic = 'force-dynamic';
