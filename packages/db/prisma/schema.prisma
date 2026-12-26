@@ -951,6 +951,7 @@ enum DoctorDesignation {
   ORTHO
   GYNAEC
   GP
+  PHYSICIAN
   OTHERS
 }
 

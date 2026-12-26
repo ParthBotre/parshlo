@@ -43,7 +43,7 @@ interface ActivityWithRelations {
   id: string;
   doctorName: string;
   region: string;
-  designation: 'ORTHO' | 'GYNAEC' | 'GP' | 'OTHERS';
+  designation: 'ORTHO' | 'GYNAEC' | 'GP' | 'PHYSICIAN' | 'OTHERS';
   amountPaise: bigint;
   activityDate: Date;
   note: string | null;
@@ -204,7 +204,7 @@ export class DoctorActivityService {
     ) {
       throw new ForbiddenException({
         code: 'DOCTOR_ACTIVITY_FORBIDDEN',
-        message: 'You do not have permission to access Doctor Activity.',
+        message: 'You do not have permission to access DRx.',
       });
     }
 
@@ -222,7 +222,7 @@ export class DoctorActivityService {
     if (!actor.canManageAccess) {
       throw new ForbiddenException({
         code: 'DOCTOR_ACTIVITY_MANAGER_ONLY',
-        message: 'Only Parth Botre and Hemant Botre can manage Doctor Activity access.',
+        message: 'Only Parth Botre and Hemant Botre can manage DRx access.',
       });
     }
     return { id: actor.id, email: actor.email, fullName: actor.fullName };
@@ -315,7 +315,7 @@ export class DoctorActivityService {
     if (!target.roles.some((role) => INTERNAL_ADMIN_ROLES.includes(role as Role))) {
       throw new BadRequestException({
         code: 'INVALID_TARGET_ROLE',
-        message: 'Doctor Activity access can only be granted to internal team members.',
+        message: 'DRx access can only be granted to internal team members.',
       });
     }
 
@@ -363,7 +363,7 @@ export class DoctorActivityService {
     if (isDoctorActivityManagerEmail(target.email)) {
       throw new BadRequestException({
         code: 'CANNOT_REVOKE_MANAGER',
-        message: 'Parth Botre and Hemant Botre cannot be removed from Doctor Activity access.',
+        message: 'Parth Botre and Hemant Botre cannot be removed from DRx access.',
       });
     }
 
@@ -627,7 +627,7 @@ export class DoctorActivityService {
     if (!existing) {
       throw new NotFoundException({
         code: 'DOCTOR_ACTIVITY_NOT_FOUND',
-        message: 'Doctor activity record not found.',
+        message: 'DRx record not found.',
       });
     }
 
@@ -719,7 +719,7 @@ export class DoctorActivityService {
     if (!existing) {
       throw new NotFoundException({
         code: 'DOCTOR_ACTIVITY_NOT_FOUND',
-        message: 'Doctor activity record not found.',
+        message: 'DRx record not found.',
       });
     }
 
@@ -760,7 +760,7 @@ export class DoctorActivityService {
     if (!exists) {
       throw new NotFoundException({
         code: 'DOCTOR_ACTIVITY_NOT_FOUND',
-        message: 'Doctor activity record not found.',
+        message: 'DRx record not found.',
       });
     }
 

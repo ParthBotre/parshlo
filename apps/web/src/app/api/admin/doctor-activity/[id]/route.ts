@@ -26,7 +26,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const session = await requireAdminSession();
-  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
+  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to DRx.');
 
   const { id } = await context.params;
   const parsed = UpdateDoctorActivityInputSchema.safeParse(await req.json().catch(() => null));
@@ -57,7 +57,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const session = await requireAdminSession();
-  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
+  if (!session) return problem(403, 'FORBIDDEN', 'You do not have access to DRx.');
 
   const { id } = await context.params;
   try {

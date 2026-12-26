@@ -36,13 +36,14 @@ export function isDoctorActivityAuthorizedEmail(email: string | null | undefined
   return DEFAULT_EMAIL_SET.has(email.trim().toLowerCase());
 }
 
-export const DoctorDesignation = z.enum(['ORTHO', 'GYNAEC', 'GP', 'OTHERS']);
+export const DoctorDesignation = z.enum(['ORTHO', 'GYNAEC', 'GP', 'PHYSICIAN', 'OTHERS']);
 export type DoctorDesignation = z.infer<typeof DoctorDesignation>;
 
 export const DOCTOR_DESIGNATION_LABELS: Record<DoctorDesignation, string> = {
   ORTHO: 'Ortho',
   GYNAEC: 'Gynaec',
   GP: 'GP',
+  PHYSICIAN: 'Physician',
   OTHERS: 'Others',
 };
 

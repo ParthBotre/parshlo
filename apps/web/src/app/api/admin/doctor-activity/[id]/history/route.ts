@@ -19,7 +19,7 @@ export async function GET(
 ): Promise<Response> {
   const session = await getSession();
   if (!session?.user.roles.some((role) => ADMIN_ROLES.has(role))) {
-    return problem(403, 'FORBIDDEN', 'You do not have access to Doctor Activity.');
+    return problem(403, 'FORBIDDEN', 'You do not have access to DRx.');
   }
 
   const { id } = await context.params;

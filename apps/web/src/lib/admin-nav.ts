@@ -49,8 +49,8 @@ export function buildAdminNavSections(
         ...(canAccessDoctorActivity
           ? [
               {
-                href: '/admin/doctor-activity',
-                label: 'Doctor Activity',
+                href: '/admin/drx',
+                label: 'DRx',
                 icon: 'doctor-activity' as const,
               },
             ]

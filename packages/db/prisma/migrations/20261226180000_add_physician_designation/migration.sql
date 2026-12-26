@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "DoctorDesignation" ADD VALUE IF NOT EXISTS 'PHYSICIAN';

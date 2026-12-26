@@ -76,6 +76,8 @@ function designationBadgeVariant(
       return 'success';
     case 'GP':
       return 'warning';
+    case 'PHYSICIAN':
+      return 'default';
     case 'OTHERS':
       return 'secondary';
   }
@@ -265,12 +267,12 @@ export function DoctorActivityPanel({
         });
         const json: unknown = await res.json().catch(() => null);
         if (!res.ok) {
-          setError(readProblem(json, 'Could not load Doctor Activity data.'));
+          setError(readProblem(json, 'Could not load DRx data.'));
           return;
         }
         setData(json as DoctorActivityDashboardView);
       } catch {
-        setError('Network error while loading Doctor Activity.');
+        setError('Network error while loading DRx.');
       } finally {
         setLoading(false);
       }
@@ -462,7 +464,7 @@ export function DoctorActivityPanel({
         eligibleUsers: lists.eligibleUsers,
       }));
       setSelectedUserId('');
-      setNotice('Access granted. They can now view and edit Doctor Activity.');
+      setNotice('Access granted. They can now view and edit DRx.');
     } catch {
       setAccessError('Network error while granting access.');
     } finally {
@@ -473,7 +475,7 @@ export function DoctorActivityPanel({
   const handleRevokeAccess = async (userId: string, fullName: string): Promise<void> => {
     if (
       !window.confirm(
-        `Remove ${fullName}'s access to Doctor Activity?\n\nThey will immediately lose access to view and edit this section.`,
+        `Remove ${fullName}'s access to DRx?\n\nThey will immediately lose access to view and edit this section.`,
       )
     ) {
       return;
@@ -496,7 +498,7 @@ export function DoctorActivityPanel({
         accessMembers: lists.accessMembers,
         eligibleUsers: lists.eligibleUsers,
       }));
-      setNotice(`Removed Doctor Activity access for ${fullName}.`);
+      setNotice(`Removed DRx access for ${fullName}.`);
     } catch {
       setAccessError('Network error while revoking access.');
     } finally {
@@ -604,7 +606,7 @@ export function DoctorActivityPanel({
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-semibold tracking-tight">
-                  Doctor Activity access control
+                  DRx access control
                 </h2>
                 <p className="text-muted-foreground mt-0.5 text-xs">
                   Only Parth Botre and Hemant Botre can control who can view and edit this section.
@@ -724,7 +726,7 @@ export function DoctorActivityPanel({
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-semibold tracking-tight">
-                  {editing ? 'Edit Doctor Activity' : 'Log Doctor Activity'}
+                  {editing ? 'Edit DRx Entry' : 'Log DRx Entry'}
                 </h2>
                 <p className="text-muted-foreground mt-0.5 text-xs">
                   {editing
@@ -1112,7 +1114,7 @@ export function DoctorActivityPanel({
           title="By doctor"
           subtitle={`${data.analytics.uniqueDoctors} doctors`}
           rows={data.analytics.byDoctor}
-          emptyLabel="No doctor activities in this period."
+          emptyLabel="No DRx entries in this period."
         />
         <BreakdownCard
           icon={MapPin}
@@ -1124,7 +1126,7 @@ export function DoctorActivityPanel({
         <BreakdownCard
           icon={Stethoscope}
           title="By designation"
-          subtitle="Ortho · Gynaec · GP · Others"
+          subtitle="Ortho · Gynaec · GP · Physician · Others"
           rows={data.analytics.byDesignation}
           emptyLabel="No designation data yet."
         />
@@ -1205,7 +1207,7 @@ export function DoctorActivityPanel({
               <AdminEmptyState
                 compact
                 icon={Stethoscope}
-                title="No doctor activities yet"
+                title="No DRx entries yet"
                 description="Log an activity using the button above to start tracking spend and analytics."
               />
             </div>
