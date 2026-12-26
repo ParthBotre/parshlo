@@ -12,6 +12,7 @@ import {
   type DoctorActivityView,
 } from '@parshlo/types';
 import {
+  ArrowUpRight,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -29,12 +30,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 
 import { AdminEmptyState, AdminNotice, AdminStatCard } from '@/components/admin/admin-ui';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { buildDoctorDetailHref, getIstYearMonth, normalizeDoctorKey } from '@/lib/drx-utils';
 import { formatDateTimeIst } from '@/lib/format-datetime';
 import { cn, formatINR } from '@/lib/utils';
 
@@ -194,10 +197,6 @@ type ActivitySortOption =
   | 'amount-desc'
   | 'amount-asc';
 
-function normalizeLookupKey(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
 function buildBuckets(
   entries: Map<string, { label: string; count: number; totalPaise: number }>,
   grandTotalPaise: number,
@@ -230,17 +229,20 @@ function emptyForm(): FormState {
 
 export function DoctorActivityPanel({
   initialData,
+  lockedDoctor,
 }: {
   initialData: DoctorActivityDashboardView;
+  lockedDoctor?: { key: string; name: string };
 }): JSX.Element {
   const doctorListId = useId();
   const regionListId = useId();
+  const isDoctorDetail = Boolean(lockedDoctor);
 
   const [data, setData] = useState<DoctorActivityDashboardView>(initialData);
   const [period, setPeriod] = useState<DoctorActivityPeriod>(initialData.analytics.period);
-  const [year, setYear] = useState<number>(initialData.analytics.year ?? new Date().getFullYear());
+  const [year, setYear] = useState<number>(initialData.analytics.year ?? getIstYearMonth().year);
   const [month, setMonth] = useState<number>(
-    initialData.analytics.month ?? new Date().getMonth() + 1,
+    initialData.analytics.month ?? getIstYearMonth().month,
   );
   const [doctorFilter, setDoctorFilter] = useState<string>('');
   const [regionFilter, setRegionFilter] = useState<string>('');
@@ -288,12 +290,18 @@ export function DoctorActivityPanel({
       const nextQuery = opts?.q ?? appliedSearch;
 
       const params = new URLSearchParams();
-      params.set('period', nextPeriod);
-      if (nextPeriod !== 'all') params.set('year', String(nextYear));
-      if (nextPeriod === 'month') params.set('month', String(nextMonth));
-      if (nextRegion) params.set('region', nextRegion);
-      if (nextDesignation) params.set('designation', nextDesignation);
-      if (nextQuery.trim()) params.set('q', nextQuery.trim());
+      if (isDoctorDetail) {
+        // Always fetch the full dataset on the doctor profile page so lifetime
+        // KPIs, date range, regions, and designations stay accurate across filters.
+        params.set('period', 'all');
+      } else {
+        params.set('period', nextPeriod);
+        if (nextPeriod !== 'all') params.set('year', String(nextYear));
+        if (nextPeriod === 'month') params.set('month', String(nextMonth));
+        if (nextRegion) params.set('region', nextRegion);
+        if (nextDesignation) params.set('designation', nextDesignation);
+        if (nextQuery.trim()) params.set('q', nextQuery.trim());
+      }
 
       setLoading(true);
       setError(null);
@@ -313,7 +321,7 @@ export function DoctorActivityPanel({
         setLoading(false);
       }
     },
-    [appliedSearch, designationFilter, month, period, regionFilter, year],
+    [appliedSearch, designationFilter, isDoctorDetail, month, period, regionFilter, year],
   );
 
   // Debounce search input cleanly.
@@ -321,11 +329,14 @@ export function DoctorActivityPanel({
     const timer = window.setTimeout(() => {
       if (searchInput !== appliedSearch) {
         setAppliedSearch(searchInput);
-        void fetchDashboard({ q: searchInput });
+        setPage(1);
+        if (!isDoctorDetail) {
+          void fetchDashboard({ q: searchInput });
+        }
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [appliedSearch, fetchDashboard, searchInput]);
+  }, [appliedSearch, fetchDashboard, isDoctorDetail, searchInput]);
 
   // Allow Escape key to close the audit history modal.
   useEffect(() => {
@@ -337,9 +348,78 @@ export function DoctorActivityPanel({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [historyTarget]);
 
+  const allDoctorRows = useMemo(() => {
+    if (!lockedDoctor) return [];
+    return data.activities.filter((row) => normalizeDoctorKey(row.doctorName) === lockedDoctor.key);
+  }, [data.activities, lockedDoctor]);
+
+  const doctorProfile = useMemo(() => {
+    if (!lockedDoctor) return null;
+    const ist = getIstYearMonth();
+    const yearSet = new Set<number>([ist.year]);
+    const regionSet = new Map<string, string>();
+    const designationSet = new Set<DoctorDesignation>();
+    let thisMonthPaise = 0;
+    let thisYearPaise = 0;
+    let allTimePaise = 0;
+    let firstDate: string | null = null;
+    let lastDate: string | null = null;
+
+    for (const row of allDoctorRows) {
+      const y = Number(row.activityDate.slice(0, 4));
+      const m = Number(row.activityDate.slice(5, 7));
+      yearSet.add(y);
+      allTimePaise += row.amountPaise;
+      if (y === ist.year) {
+        thisYearPaise += row.amountPaise;
+        if (m === ist.month) {
+          thisMonthPaise += row.amountPaise;
+        }
+      }
+      const regKey = normalizeDoctorKey(row.region);
+      if (!regionSet.has(regKey)) {
+        regionSet.set(regKey, row.region.trim());
+      }
+      designationSet.add(row.designation);
+      if (!firstDate || row.activityDate < firstDate) firstDate = row.activityDate;
+      if (!lastDate || row.activityDate > lastDate) lastDate = row.activityDate;
+    }
+
+    const latestRow: DoctorActivityView | null = allDoctorRows.at(0) ?? null;
+
+    return {
+      thisMonthPaise,
+      thisYearPaise,
+      allTimePaise,
+      totalCount: allDoctorRows.length,
+      avgPaise: allDoctorRows.length > 0 ? Math.round(allTimePaise / allDoctorRows.length) : 0,
+      firstDate,
+      lastDate,
+      regions: Array.from(regionSet.values()).sort((a, b) => a.localeCompare(b)),
+      designations: Array.from(designationSet),
+      availableYears: Array.from(yearSet).sort((a, b) => b - a),
+      latestRow,
+    };
+  }, [allDoctorRows, lockedDoctor]);
+
   const openCreateForm = (): void => {
     setEditing(null);
-    setForm(emptyForm());
+    if (lockedDoctor && doctorProfile) {
+      const parsedRegion = doctorProfile.latestRow
+        ? parseStoredRegion(doctorProfile.latestRow.region)
+        : { state: 'Maharashtra' as ActivityState, city: '' };
+      setForm({
+        doctorName: doctorProfile.latestRow?.doctorName ?? lockedDoctor.name,
+        state: parsedRegion.state,
+        city: parsedRegion.city,
+        designation: doctorProfile.latestRow?.designation ?? 'ORTHO',
+        amountRupees: '',
+        activityDate: todayDdMmYyyy(),
+        note: '',
+      });
+    } else {
+      setForm(emptyForm());
+    }
     setFormError(null);
     setNotice(null);
     setFormOpen(true);
@@ -558,10 +638,52 @@ export function DoctorActivityPanel({
   }, [data.availableRegions]);
 
   const doctorFilteredActivities = useMemo(() => {
+    if (lockedDoctor) {
+      const q = appliedSearch.trim().toLowerCase();
+      return allDoctorRows.filter((row) => {
+        if (period === 'year' && Number(row.activityDate.slice(0, 4)) !== year) return false;
+        if (
+          period === 'month' &&
+          (Number(row.activityDate.slice(0, 4)) !== year ||
+            Number(row.activityDate.slice(5, 7)) !== month)
+        ) {
+          return false;
+        }
+        if (regionFilter && normalizeDoctorKey(row.region) !== normalizeDoctorKey(regionFilter)) {
+          return false;
+        }
+        if (designationFilter && row.designation !== designationFilter) return false;
+        if (q) {
+          const hay = [
+            row.doctorName,
+            row.region,
+            DOCTOR_DESIGNATION_LABELS[row.designation],
+            row.note ?? '',
+            row.createdBy.fullName,
+            row.updatedBy.fullName,
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
     if (!doctorFilter) return data.activities;
-    const target = normalizeLookupKey(doctorFilter);
-    return data.activities.filter((row) => normalizeLookupKey(row.doctorName) === target);
-  }, [data.activities, doctorFilter]);
+    const target = normalizeDoctorKey(doctorFilter);
+    return data.activities.filter((row) => normalizeDoctorKey(row.doctorName) === target);
+  }, [
+    allDoctorRows,
+    appliedSearch,
+    data.activities,
+    designationFilter,
+    doctorFilter,
+    lockedDoctor,
+    month,
+    period,
+    regionFilter,
+    year,
+  ]);
 
   const sortedActivities = useMemo(() => {
     const copy = [...doctorFilteredActivities];
@@ -608,7 +730,7 @@ export function DoctorActivityPanel({
   }, [doctorFilteredActivities, sortBy]);
 
   const viewAnalytics = useMemo(() => {
-    if (!doctorFilter) return data.analytics;
+    if (!doctorFilter && !lockedDoctor) return data.analytics;
     const doctorBuckets = new Map<string, { label: string; count: number; totalPaise: number }>();
     const regionBuckets = new Map<string, { label: string; count: number; totalPaise: number }>();
     const designationBuckets = new Map<
@@ -624,7 +746,7 @@ export function DoctorActivityPanel({
     for (const row of doctorFilteredActivities) {
       totalPaise += row.amountPaise;
 
-      const docKey = normalizeLookupKey(row.doctorName);
+      const docKey = normalizeDoctorKey(row.doctorName);
       const existingDoc = doctorBuckets.get(docKey);
       if (existingDoc) {
         existingDoc.count += 1;
@@ -637,7 +759,7 @@ export function DoctorActivityPanel({
         });
       }
 
-      const regKey = normalizeLookupKey(row.region);
+      const regKey = normalizeDoctorKey(row.region);
       const existingReg = regionBuckets.get(regKey);
       if (existingReg) {
         existingReg.count += 1;
@@ -692,7 +814,7 @@ export function DoctorActivityPanel({
         .map(([m, item]) => ({ month: m, count: item.count, totalPaise: item.totalPaise }))
         .sort((a, b) => a.month.localeCompare(b.month)),
     };
-  }, [data.analytics, doctorFilter, doctorFilteredActivities]);
+  }, [data.analytics, doctorFilter, doctorFilteredActivities, lockedDoctor]);
 
   const totalPages = Math.max(1, Math.ceil(sortedActivities.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -711,9 +833,15 @@ export function DoctorActivityPanel({
         ? `Year ${year}`
         : 'All Time';
 
+  const yearOptions = doctorProfile ? doctorProfile.availableYears : data.availableYears;
+  const regionOptions = doctorProfile ? doctorProfile.regions : data.availableRegions;
   const hasFilters = Boolean(
-    doctorFilter || regionFilter || designationFilter || appliedSearch.trim(),
+    (!isDoctorDetail && doctorFilter) || regionFilter || designationFilter || appliedSearch.trim(),
   );
+  const avgFilteredPaise =
+    viewAnalytics.activityCount > 0
+      ? Math.round(viewAnalytics.totalPaise / viewAnalytics.activityCount)
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -723,25 +851,29 @@ export function DoctorActivityPanel({
           <span className="border-border/60 bg-card/60 rounded-lg border px-3 py-1.5 tabular-nums">
             <span className="text-muted-foreground me-1.5">This month:</span>
             <strong className="font-mono font-semibold">
-              {formatINR(data.analytics.thisMonthPaise)}
+              {formatINR(
+                doctorProfile ? doctorProfile.thisMonthPaise : data.analytics.thisMonthPaise,
+              )}
             </strong>
           </span>
           <span className="border-border/60 bg-card/60 rounded-lg border px-3 py-1.5 tabular-nums">
             <span className="text-muted-foreground me-1.5">This year:</span>
             <strong className="font-mono font-semibold">
-              {formatINR(data.analytics.thisYearPaise)}
+              {formatINR(
+                doctorProfile ? doctorProfile.thisYearPaise : data.analytics.thisYearPaise,
+              )}
             </strong>
           </span>
           <span className="border-border/60 bg-card/60 rounded-lg border px-3 py-1.5 tabular-nums">
             <span className="text-muted-foreground me-1.5">All time:</span>
             <strong className="font-mono font-semibold">
-              {formatINR(data.analytics.allTimePaise)}
+              {formatINR(doctorProfile ? doctorProfile.allTimePaise : data.analytics.allTimePaise)}
             </strong>
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {data.canManageAccess ? (
+          {!isDoctorDetail && data.canManageAccess ? (
             <Button
               type="button"
               variant={accessOpen ? 'secondary' : 'outline'}
@@ -779,8 +911,47 @@ export function DoctorActivityPanel({
         </div>
       </div>
 
+      {/* Doctor Profile Metadata Card (detail view only) */}
+      {lockedDoctor && doctorProfile ? (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {doctorProfile.designations.map((des) => (
+                <Badge key={des} variant={designationBadgeVariant(des)} className="text-xs">
+                  {DOCTOR_DESIGNATION_LABELS[des]}
+                </Badge>
+              ))}
+              {doctorProfile.regions.map((reg) => (
+                <Badge key={reg} variant="outline" className="gap-1 text-xs">
+                  <MapPin className="h-3 w-3" aria-hidden="true" />
+                  {reg}
+                </Badge>
+              ))}
+            </div>
+            <div className="text-muted-foreground flex flex-wrap items-center gap-4 text-xs tabular-nums">
+              <span>
+                First activity:{' '}
+                <strong className="text-foreground font-mono">
+                  {doctorProfile.firstDate ? formatIsoDateToDdMmYyyy(doctorProfile.firstDate) : '—'}
+                </strong>
+              </span>
+              <span>
+                Latest activity:{' '}
+                <strong className="text-foreground font-mono">
+                  {doctorProfile.lastDate ? formatIsoDateToDdMmYyyy(doctorProfile.lastDate) : '—'}
+                </strong>
+              </span>
+              <span>
+                Total entries:{' '}
+                <strong className="text-foreground font-mono">{doctorProfile.totalCount}</strong>
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Owner-only Manage Access panel (Parth Botre & Hemant Botre only) */}
-      {data.canManageAccess && accessOpen ? (
+      {!isDoctorDetail && data.canManageAccess && accessOpen ? (
         <Card className="border-primary/30 overflow-hidden">
           <CardContent className="p-5 sm:p-6">
             <div className="mb-4 flex items-start justify-between gap-3">
@@ -1137,7 +1308,9 @@ export function DoctorActivityPanel({
                   onClick={() => {
                     setPeriod(tab.id);
                     setPage(1);
-                    void fetchDashboard({ period: tab.id });
+                    if (!isDoctorDetail) {
+                      void fetchDashboard({ period: tab.id });
+                    }
                   }}
                   aria-pressed={period === tab.id}
                   className={cn(
@@ -1160,11 +1333,13 @@ export function DoctorActivityPanel({
                   const nextYear = Number(e.target.value);
                   setYear(nextYear);
                   setPage(1);
-                  void fetchDashboard({ year: nextYear });
+                  if (!isDoctorDetail) {
+                    void fetchDashboard({ year: nextYear });
+                  }
                 }}
                 className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
               >
-                {data.availableYears.map((y) => (
+                {yearOptions.map((y) => (
                   <option key={y} value={y}>
                     {y}
                   </option>
@@ -1180,7 +1355,9 @@ export function DoctorActivityPanel({
                   const nextMonth = Number(e.target.value);
                   setMonth(nextMonth);
                   setPage(1);
-                  void fetchDashboard({ month: nextMonth });
+                  if (!isDoctorDetail) {
+                    void fetchDashboard({ month: nextMonth });
+                  }
                 }}
                 className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
               >
@@ -1192,22 +1369,24 @@ export function DoctorActivityPanel({
               </select>
             ) : null}
 
-            <select
-              aria-label="Filter by doctor"
-              value={doctorFilter}
-              onChange={(e) => {
-                setDoctorFilter(e.target.value);
-                setPage(1);
-              }}
-              className="border-input bg-background h-9 max-w-[200px] rounded-lg border px-2.5 text-xs font-medium outline-none"
-            >
-              <option value="">All doctors</option>
-              {data.availableDoctors.map((doc) => (
-                <option key={doc} value={doc}>
-                  {doc}
-                </option>
-              ))}
-            </select>
+            {!isDoctorDetail ? (
+              <select
+                aria-label="Filter by doctor"
+                value={doctorFilter}
+                onChange={(e) => {
+                  setDoctorFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="border-input bg-background h-9 max-w-[200px] rounded-lg border px-2.5 text-xs font-medium outline-none"
+              >
+                <option value="">All doctors</option>
+                {data.availableDoctors.map((doc) => (
+                  <option key={doc} value={doc}>
+                    {doc}
+                  </option>
+                ))}
+              </select>
+            ) : null}
 
             <select
               aria-label="Filter by region"
@@ -1216,12 +1395,14 @@ export function DoctorActivityPanel({
                 const nextRegion = e.target.value;
                 setRegionFilter(nextRegion);
                 setPage(1);
-                void fetchDashboard({ region: nextRegion });
+                if (!isDoctorDetail) {
+                  void fetchDashboard({ region: nextRegion });
+                }
               }}
               className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
             >
               <option value="">All regions</option>
-              {data.availableRegions.map((reg) => (
+              {regionOptions.map((reg) => (
                 <option key={reg} value={reg}>
                   {reg}
                 </option>
@@ -1235,7 +1416,9 @@ export function DoctorActivityPanel({
                 const nextDes = e.target.value as DoctorDesignation | '';
                 setDesignationFilter(nextDes);
                 setPage(1);
-                void fetchDashboard({ designation: nextDes });
+                if (!isDoctorDetail) {
+                  void fetchDashboard({ designation: nextDes });
+                }
               }}
               className="border-input bg-background h-9 rounded-lg border px-2.5 text-xs font-medium outline-none"
             >
@@ -1254,7 +1437,11 @@ export function DoctorActivityPanel({
               />
               <input
                 type="search"
-                placeholder="Search doctor, region, note, person…"
+                placeholder={
+                  isDoctorDetail
+                    ? 'Search region, note, person…'
+                    : 'Search doctor, region, note, person…'
+                }
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="border-input bg-background placeholder:text-muted-foreground h-9 w-full rounded-lg border pe-3 ps-8 text-xs outline-none focus-visible:ring-2 focus-visible:ring-offset-0"
@@ -1273,7 +1460,9 @@ export function DoctorActivityPanel({
                   setSearchInput('');
                   setAppliedSearch('');
                   setPage(1);
-                  void fetchDashboard({ region: '', designation: '', q: '' });
+                  if (!isDoctorDetail) {
+                    void fetchDashboard({ region: '', designation: '', q: '' });
+                  }
                 }}
               >
                 Reset
@@ -1287,7 +1476,9 @@ export function DoctorActivityPanel({
       <div className={cn('grid gap-4 sm:grid-cols-2 xl:grid-cols-4', loading && 'opacity-70')}>
         <AdminStatCard
           icon={IndianRupee}
-          label={doctorFilter ? `Spend · ${doctorFilter}` : `Spend · ${periodHeading}`}
+          label={
+            !isDoctorDetail && doctorFilter ? `Spend · ${doctorFilter}` : `Spend · ${periodHeading}`
+          }
           value={formatINR(viewAnalytics.totalPaise)}
           hint={hasFilters ? 'Filtered total' : 'Period total'}
         />
@@ -1297,12 +1488,21 @@ export function DoctorActivityPanel({
           value={viewAnalytics.activityCount}
           hint={`${periodHeading}`}
         />
-        <AdminStatCard
-          icon={Users}
-          label="Unique doctors"
-          value={viewAnalytics.uniqueDoctors}
-          hint="In selected view"
-        />
+        {isDoctorDetail ? (
+          <AdminStatCard
+            icon={IndianRupee}
+            label="Avg. / activity"
+            value={formatINR(avgFilteredPaise)}
+            hint="In selected view"
+          />
+        ) : (
+          <AdminStatCard
+            icon={Users}
+            label="Unique doctors"
+            value={viewAnalytics.uniqueDoctors}
+            hint="In selected view"
+          />
+        )}
         <AdminStatCard
           icon={MapPin}
           label="Active regions"
@@ -1312,27 +1512,18 @@ export function DoctorActivityPanel({
       </div>
 
       {/* Analytics Breakdown Cards */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        <BreakdownCard
-          icon={Users}
-          title="By doctor"
-          subtitle={
-            doctorFilter
-              ? `Filtered: ${doctorFilter} (click to clear)`
-              : `${viewAnalytics.uniqueDoctors} doctors (click to filter)`
-          }
-          rows={viewAnalytics.byDoctor}
-          emptyLabel="No DRx entries in this period."
-          activeKey={doctorFilter ? normalizeLookupKey(doctorFilter) : undefined}
-          onSelect={(label) => {
-            const next =
-              doctorFilter && normalizeLookupKey(doctorFilter) === normalizeLookupKey(label)
-                ? ''
-                : label;
-            setDoctorFilter(next);
-            setPage(1);
-          }}
-        />
+      <div className={cn('grid gap-5', isDoctorDetail ? 'lg:grid-cols-2' : 'lg:grid-cols-3')}>
+        {!isDoctorDetail ? (
+          <BreakdownCard
+            icon={Users}
+            title="By doctor"
+            subtitle={`${viewAnalytics.uniqueDoctors} doctors · click to view details`}
+            rows={viewAnalytics.byDoctor}
+            emptyLabel="No DRx entries in this period."
+            activeKey={doctorFilter ? normalizeDoctorKey(doctorFilter) : undefined}
+            getHref={(label) => buildDoctorDetailHref(label)}
+          />
+        ) : null}
         <BreakdownCard
           icon={MapPin}
           title="By region"
@@ -1486,7 +1677,22 @@ export function DoctorActivityPanel({
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
                           {formatIsoDateToDdMmYyyy(row.activityDate)}
                         </td>
-                        <td className="px-4 py-3 font-medium">{row.doctorName}</td>
+                        <td className="px-4 py-3 font-medium">
+                          {isDoctorDetail ? (
+                            row.doctorName
+                          ) : (
+                            <Link
+                              href={buildDoctorDetailHref(row.doctorName)}
+                              className="text-foreground hover:text-primary group inline-flex items-center gap-1 underline-offset-4 hover:underline"
+                            >
+                              <span>{row.doctorName}</span>
+                              <ArrowUpRight
+                                className="text-muted-foreground/60 group-hover:text-primary h-3.5 w-3.5 shrink-0 transition-colors"
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          )}
+                        </td>
                         <td className="text-muted-foreground px-4 py-3">{row.region}</td>
                         <td className="px-4 py-3">
                           <Badge
@@ -1716,7 +1922,7 @@ function BreakdownCard({
   rows,
   emptyLabel,
   activeKey,
-  onSelect,
+  getHref,
 }: {
   icon: typeof Users;
   title: string;
@@ -1724,7 +1930,7 @@ function BreakdownCard({
   rows: DoctorActivitySummaryBucket[];
   emptyLabel: string;
   activeKey?: string;
-  onSelect?: (label: string) => void;
+  getHref?: (label: string) => string;
 }): JSX.Element {
   return (
     <Card className="min-w-0 overflow-hidden">
@@ -1747,10 +1953,19 @@ function BreakdownCard({
           <ul className="divide-border/50 border-border/60 max-h-[260px] divide-y overflow-y-auto border-t">
             {rows.map((row) => {
               const selected = activeKey !== undefined && row.key === activeKey;
+              const href = getHref ? getHref(row.label) : null;
               const content = (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium">{row.label}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1 font-medium">
+                      <span className="truncate">{row.label}</span>
+                      {href ? (
+                        <ArrowUpRight
+                          className="text-muted-foreground/60 group-hover:text-primary h-3 w-3 shrink-0 transition-colors"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </span>
                     <span className="shrink-0 font-mono font-semibold tabular-nums">
                       {formatINR(row.totalPaise)}
                     </span>
@@ -1777,17 +1992,16 @@ function BreakdownCard({
                   className={cn(
                     'text-xs transition-colors',
                     selected && 'bg-primary/10',
-                    !onSelect && 'px-4 py-2.5',
+                    !href && 'px-4 py-2.5',
                   )}
                 >
-                  {onSelect ? (
-                    <button
-                      type="button"
-                      onClick={() => onSelect(row.label)}
-                      className="hover:bg-accent/40 w-full px-4 py-2.5 text-start transition-colors"
+                  {href ? (
+                    <Link
+                      href={href}
+                      className="hover:bg-accent/40 group block w-full px-4 py-2.5 text-start transition-colors"
                     >
                       {content}
-                    </button>
+                    </Link>
                   ) : (
                     content
                   )}
