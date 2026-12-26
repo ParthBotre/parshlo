@@ -111,6 +111,6 @@ export const config = {
     '/dashboard/:path*',
     '/admin/:path*',
     '/api/auth/:path*',
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|apple-icon.png|icon.png|opengraph-image.png).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|apple-icon.png|icon.png|icon-48.png|icon-96.png|opengraph-image.png).*)',
   ],
 };
