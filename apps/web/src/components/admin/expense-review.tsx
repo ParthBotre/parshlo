@@ -16,7 +16,7 @@ function readProblem(json: unknown, fallback: string): string {
   return fallback;
 }
 
-export function ExpenseReview({ initialExpenses }: { initialExpenses: HrExpense[] }) {
+export function ExpenseReview({ initialExpenses }: { initialExpenses: HrExpense[] }): JSX.Element {
   const [expenses, setExpenses] = useState(initialExpenses);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

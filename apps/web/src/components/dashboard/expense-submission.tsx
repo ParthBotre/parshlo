@@ -122,7 +122,11 @@ function MonthYearSelect({
   );
 }
 
-export function ExpenseSubmission({ initialExpenses }: { initialExpenses: MyExpense[] }) {
+export function ExpenseSubmission({
+  initialExpenses,
+}: {
+  initialExpenses: MyExpense[];
+}): JSX.Element {
   const [expenses, setExpenses] = useState(initialExpenses);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
