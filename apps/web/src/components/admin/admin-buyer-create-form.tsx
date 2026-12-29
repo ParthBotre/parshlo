@@ -67,7 +67,9 @@ export function AdminBuyerCreateForm(): JSX.Element {
     const parsed = FormSchema.parse(values);
     const payload: AdminCreateBuyerInput = {
       ...parsed,
-      businessEmail: parsed.businessEmail.trim().toLowerCase(),
+      businessEmail: parsed.businessEmail?.trim()
+        ? parsed.businessEmail.trim().toLowerCase()
+        : undefined,
       gstin: parsed.gstin?.trim() ? parsed.gstin.trim().toUpperCase() : undefined,
       pan: parsed.pan?.trim() ? parsed.pan.trim().toUpperCase() : undefined,
       pharmacyRegistrationNumber: parsed.pharmacyRegistrationNumber?.trim()
@@ -132,8 +134,17 @@ export function AdminBuyerCreateForm(): JSX.Element {
           <Field id="buyer-owner-name" label="Owner name" error={errors.ownerName?.message}>
             <Input id="buyer-owner-name" {...register('ownerName')} />
           </Field>
-          <Field id="buyer-email" label="Business email" error={errors.businessEmail?.message}>
-            <Input id="buyer-email" type="email" {...register('businessEmail')} />
+          <Field
+            id="buyer-email"
+            label="Business email (optional)"
+            error={errors.businessEmail?.message}
+          >
+            <Input
+              id="buyer-email"
+              type="email"
+              {...register('businessEmail')}
+              placeholder="Leave blank to auto-assign placeholder"
+            />
           </Field>
           <Field id="buyer-type" label="Business type" error={errors.businessType?.message}>
             <select

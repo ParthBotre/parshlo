@@ -100,6 +100,31 @@ describe('Admin buyer GSTIN input', () => {
     expect(parsed.gstin).toBe('');
   });
 
+  it('allows admins to create buyers without a business email', () => {
+    const blank = AdminCreateBuyerInputSchema.parse({ ...validApplication, businessEmail: '' });
+    expect(blank.businessEmail).toBe('');
+
+    const { businessEmail: _omitted, ...withoutEmail } = validApplication;
+    const omitted = AdminCreateBuyerInputSchema.parse(withoutEmail);
+    expect(omitted.businessEmail).toBeUndefined();
+  });
+
+  it('rejects malformed non-empty business emails when admins create buyers', () => {
+    const result = AdminCreateBuyerInputSchema.safeParse({
+      ...validApplication,
+      businessEmail: 'not-an-email',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('still requires a valid business email on public B2B applications', () => {
+    const result = B2BApplicationInputSchema.safeParse({
+      ...validApplication,
+      businessEmail: '',
+    });
+    expect(result.success).toBe(false);
+  });
+
   it('allows existing unregistered GSTIN placeholders during admin edits', () => {
     const parsed = AdminUpdateBuyerInputSchema.parse({ gstin: 'unregistered-001' });
     expect(parsed.gstin).toBe('UNREGISTERED-001');

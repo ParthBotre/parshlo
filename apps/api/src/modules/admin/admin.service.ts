@@ -293,6 +293,24 @@ export class AdminService {
     return gstin.length > 0 && gstin !== 'UNREGISTERED' ? gstin : this.nextUnregisteredGstin(tx);
   }
 
+  private async nextPlaceholderBuyerEmail(tx: Prisma.TransactionClient): Promise<string> {
+    const rows = await tx.$queryRaw<{ next_value: number | bigint }[]>`
+      SELECT COALESCE(MAX(CAST(REPLACE(SPLIT_PART("email", '@', 1), 'buyer-', '') AS INTEGER)), 0) + 1 AS next_value
+      FROM "User"
+      WHERE "email" ~ '^buyer-[0-9]+@buyers\\.parshlo\\.local$'
+    `;
+    const nextValue = Number(rows[0]?.next_value ?? 1);
+    return `buyer-${String(nextValue).padStart(3, '0')}@buyers.parshlo.local`;
+  }
+
+  private async resolveBuyerEmail(
+    tx: Prisma.TransactionClient,
+    rawEmail?: string,
+  ): Promise<string> {
+    const email = this.normalizeEmail(rawEmail ?? '');
+    return email.length > 0 ? email : this.nextPlaceholderBuyerEmail(tx);
+  }
+
   private toEmployeeView(user: {
     id: string;
     auth0Id: string;
@@ -699,11 +717,13 @@ export class AdminService {
     input: AdminCreateBuyerInput,
     actorId: string,
   ): Promise<Awaited<ReturnType<AdminService['listBuyers']>>[number]> {
-    const email = this.normalizeEmail(input.businessEmail);
+    const requestedEmail = this.normalizeEmail(input.businessEmail ?? '');
     const requestedGstin = input.gstin?.trim().toUpperCase() ?? '';
 
     const [existingUser, existingProfile] = await Promise.all([
-      this.prisma.user.findUnique({ where: { email } }),
+      requestedEmail
+        ? this.prisma.user.findUnique({ where: { email: requestedEmail } })
+        : Promise.resolve(null),
       requestedGstin
         ? this.prisma.businessProfile.findUnique({ where: { gstin: requestedGstin } })
         : Promise.resolve(null),
@@ -724,7 +744,10 @@ export class AdminService {
     }
 
     const user = await this.prisma.$transaction(async (tx) => {
-      const gstin = await this.resolveBuyerGstin(tx, requestedGstin);
+      const [gstin, email] = await Promise.all([
+        this.resolveBuyerGstin(tx, requestedGstin),
+        this.resolveBuyerEmail(tx, requestedEmail),
+      ]);
       const created = await tx.user.create({
         data: {
           auth0Id: `pending|${email}`,
