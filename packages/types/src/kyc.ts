@@ -93,6 +93,14 @@ const UnregisteredBuyerGstin = z
   .toUpperCase()
   .regex(/^UNREGISTERED(?:-[0-9]+)?$/, 'Invalid GSTIN format');
 export const AdminBuyerGstin = Gstin.or(UnregisteredBuyerGstin).or(z.literal('')).optional();
+export const AdminBuyerBusinessEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('Valid email required')
+  .max(254)
+  .or(z.literal(''))
+  .optional();
 const AdminBuyerAccountStatus = AccountStatus.extract([
   'PENDING_VERIFICATION',
   'UNDER_REVIEW',
@@ -101,6 +109,7 @@ const AdminBuyerAccountStatus = AccountStatus.extract([
 
 export const AdminCreateBuyerInputSchema = B2BApplicationInputSchema.extend({
   gstin: AdminBuyerGstin,
+  businessEmail: AdminBuyerBusinessEmail,
   accountStatus: AdminBuyerAccountStatus.default('APPROVED'),
 });
 export type AdminCreateBuyerInput = z.infer<typeof AdminCreateBuyerInputSchema>;
